@@ -324,7 +324,7 @@ crg; the removed per-vendor dispatch lived in the pre-de-host stack.
 | `LOCAL_EMBEDDING_MODEL_FILE` | ONNX file path inside a manifest-backed artifact directory | `onnx/model.onnx` |
 | `LOCAL_EMBEDDING_POOLING` | Explicit pooling for an external ID without a manifest: `CLS`, `MEAN`, `LAST_TOKEN`, or `DISABLED` | `MEAN` |
 | `LOCAL_EMBEDDING_NORMALIZE` | Explicit L2 normalization for an external ID without a manifest | `true` |
-| `CRG_DATA_DIR` | Data directory for the per-namespace graphs (`subs/<namespace>/graph.db`) of HTTP `multi` mode; it holds no credentials | `~/.crg` |
+| `CRG_DATA_DIR` | Data directory for HTTP `multi` mode: each namespace's graph (`subs/<namespace>/graph.db`) with its security scan cache and suppression list; it holds no credentials | `~/.crg` |
 | `CRG_CREDENTIALS_DB` | Override the credential pool database (shared with every hull surface) | `~/.hull/hull.db` |
 | `EMBEDDING_MODEL` | **Deprecated** singular var, honored with a warning until the next release -- migrate to `EMBEDDING_MODELS` | Unset |
 | `EMBEDDING_BACKEND` | **Deprecated and ignored**: setting it only logs a warning; the backend follows `EMBEDDING_MODELS` and `DISABLE_LOCAL_EMBED`. The pre-de-host summary-model and base-URL env vars are no longer read; model + transport live in the `[models.*]` cells | Unset |

@@ -1036,8 +1036,8 @@ def security(
     - report (-> format='json'|'sarif', repo_root): Re-emit the cached scan
       payload as JSON (default) or SARIF v2.1.0.
     - suppress (rule_id -> remove=false, repo_root): Add or remove a rule_id
-      from the persistent suppression list at
-      ``.crg/security-suppressions.json``.
+      from the persistent suppression list kept next to the graph DB (one
+      list per namespace in ``multi`` auth mode).
     - rule_list (-> engine='heuristic'|'semgrep'): Enumerate active rules.
     """
     match action:

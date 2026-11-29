@@ -15,6 +15,8 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from crg.graph import GraphStore
 from crg.parser import NodeInfo
 from crg.security import Tag
@@ -167,7 +169,7 @@ def test_security_scan_persists_security_tags_to_nodes(tmp_path: Path) -> None:
 
 def test_security_scan_skips_suppressed_rules(tmp_path: Path) -> None:
     root, qname = _make_repo_with_node(tmp_path)
-    _save_suppressions(root, ["cwe-89-sql-string-format"])
+    _save_suppressions(root / ".crg", ["cwe-89-sql-string-format"])
     payload = security_scan(repo_root=str(root))
     assert qname not in payload["tags_by_node"]
     assert payload["suppressed_count"] == 1
@@ -230,16 +232,16 @@ def test_security_suppress_adds_rule_id(tmp_path: Path) -> None:
     assert payload["rule_id"] == "cwe-89"
     assert payload["suppressed"] is True
     assert payload["total_suppressed"] == 1
-    assert "cwe-89" in _load_suppressions(root)
+    assert "cwe-89" in _load_suppressions(root / ".crg")
 
 
 def test_security_suppress_remove_clears_rule_id(tmp_path: Path) -> None:
     root, _ = _make_repo_with_node(tmp_path)
-    _save_suppressions(root, ["cwe-89", "cwe-78"])
+    _save_suppressions(root / ".crg", ["cwe-89", "cwe-78"])
     payload = security_suppress(repo_root=str(root), rule_id="cwe-89", remove=True)
     assert payload["suppressed"] is False
     assert payload["total_suppressed"] == 1
-    sup = _load_suppressions(root)
+    sup = _load_suppressions(root / ".crg")
     assert "cwe-89" not in sup
     assert "cwe-78" in sup
 
@@ -255,8 +257,115 @@ def test_security_suppress_persists_across_calls(tmp_path: Path) -> None:
     root, _ = _make_repo_with_node(tmp_path)
     security_suppress(repo_root=str(root), rule_id="cwe-22")
     security_suppress(repo_root=str(root), rule_id="cwe-95")
-    sup = _load_suppressions(root)
+    sup = _load_suppressions(root / ".crg")
     assert sup == {"cwe-22", "cwe-95"}
+
+
+# ---------------------------------------------------------------------------
+# Multi mode: scan cache and suppressions belong to the caller's namespace
+# ---------------------------------------------------------------------------
+
+_SQL_RULE = "cwe-89-sql-string-format"
+
+
+@pytest.fixture
+def shared_repo(tmp_path: Path, monkeypatch) -> Path:
+    """One host repo that several multi-mode namespaces all point at."""
+    monkeypatch.setenv("CRG_DATA_DIR", str(tmp_path / "data"))
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / ".git").mkdir()
+    return repo
+
+
+def _as_caller(monkeypatch, namespace: str | None) -> None:
+    """Make hull name ``namespace`` as the caller; ``None`` is a local caller."""
+    import hull_core.auth.context as hull_ctx
+
+    if namespace is None:
+        ctx = hull_ctx.AuthContext.local()
+    else:
+        ctx = hull_ctx.AuthContext(
+            uid=namespace, namespace=namespace, mode="multi", allowed_roots=()
+        )
+    monkeypatch.setattr(hull_ctx, "current_user", lambda: ctx)
+
+
+def _seed_sql_sink(db_path: Path) -> None:
+    store = GraphStore(db_path)
+    try:
+        store.upsert_node(
+            NodeInfo(
+                kind="Function",
+                name="vulnerable_query",
+                file_path="src/db.py",
+                line_start=1,
+                line_end=2,
+                language="python",
+                source_text=(
+                    "def vulnerable_query(user_id):\n"
+                    '    cursor.execute(f"SELECT * FROM users WHERE id={user_id}")\n'
+                ),
+            )
+        )
+        store._conn.commit()
+    finally:
+        store.close()
+
+
+def test_namespace_scan_does_not_replace_another_namespaces_report(
+    shared_repo: Path, monkeypatch
+) -> None:
+    from crg.credential_state import db_path_for_sub
+
+    root = str(shared_repo)
+    _seed_sql_sink(db_path_for_sub("alice"))
+
+    _as_caller(monkeypatch, "alice")
+    assert security_scan(repo_root=root)["total"] == 1
+    _as_caller(monkeypatch, "bob")
+    assert security_scan(repo_root=root)["total"] == 0
+
+    _as_caller(monkeypatch, "alice")
+    assert security_report(repo_root=root)["total"] == 1
+    _as_caller(monkeypatch, "bob")
+    assert security_report(repo_root=root)["total"] == 0
+    assert not (shared_repo / ".crg").exists(), "a namespace wrote into the repo"
+
+    _as_caller(monkeypatch, None)
+    assert "No prior scan" in security_report(repo_root=root)["error"]
+
+
+def test_namespace_suppression_does_not_hide_another_namespaces_findings(
+    shared_repo: Path, monkeypatch
+) -> None:
+    from crg.credential_state import db_path_for_sub
+
+    root = str(shared_repo)
+    for namespace in ("alice", "bob"):
+        _seed_sql_sink(db_path_for_sub(namespace))
+    _seed_sql_sink(shared_repo / ".crg" / "graph.db")
+
+    _as_caller(monkeypatch, "alice")
+    assert security_suppress(repo_root=root, rule_id=_SQL_RULE)["total_suppressed"] == 1
+    assert security_scan(repo_root=root)["total"] == 0
+
+    _as_caller(monkeypatch, "bob")
+    bob = security_scan(repo_root=root)
+    assert (bob["total"], bob["suppressed_count"]) == (1, 0)
+    assert security_suppress(repo_root=root, rule_id="cwe-78")["total_suppressed"] == 1
+
+    _as_caller(monkeypatch, None)
+    host = security_scan(repo_root=root)
+    assert (host["total"], host["suppressed_count"]) == (1, 0)
+
+    _as_caller(monkeypatch, "alice")
+    assert (
+        security_suppress(repo_root=root, rule_id=_SQL_RULE, remove=True)[
+            "total_suppressed"
+        ]
+        == 0
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -307,20 +416,20 @@ def test_load_suppressions_handles_corrupt_file(tmp_path: Path) -> None:
     sup_path = tmp_path / ".crg" / "security-suppressions.json"
     sup_path.parent.mkdir(parents=True, exist_ok=True)
     sup_path.write_text("not-json", encoding="utf-8")
-    assert _load_suppressions(tmp_path) == set()
+    assert _load_suppressions(sup_path.parent) == set()
 
 
 def test_load_suppressions_rejects_non_list_payload(tmp_path: Path) -> None:
     sup_path = tmp_path / ".crg" / "security-suppressions.json"
     sup_path.parent.mkdir(parents=True, exist_ok=True)
     sup_path.write_text('{"not": "a list"}', encoding="utf-8")
-    assert _load_suppressions(tmp_path) == set()
+    assert _load_suppressions(sup_path.parent) == set()
 
 
 def test_security_scan_semgrep_filters_suppressed_tag(tmp_path: Path) -> None:
     """Suppressed rule_id is dropped from semgrep tags_by_node bucket."""
     root, _ = _make_repo_with_node(tmp_path)
-    _save_suppressions(root, ["semgrep-rule-x"])
+    _save_suppressions(root / ".crg", ["semgrep-rule-x"])
     suppressed_tag = Tag(
         rule_id="semgrep-rule-x",
         severity="MEDIUM",
@@ -359,7 +468,7 @@ def test_load_last_scan_handles_corrupt_file(tmp_path: Path) -> None:
     cache_path = tmp_path / ".crg" / "security-last-scan.json"
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     cache_path.write_text("{not json", encoding="utf-8")
-    assert _load_last_scan(tmp_path) is None
+    assert _load_last_scan(cache_path.parent) is None
 
 
 # ---------------------------------------------------------------------------

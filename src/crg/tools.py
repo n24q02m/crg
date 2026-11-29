@@ -3661,7 +3661,11 @@ def get_communities(
 # Tool 10: security (Phase 3 Task 5) -- scan / report / suppress / rule_list
 # ---------------------------------------------------------------------------
 
-_SUPPRESS_PATH_DEFAULT = ".crg/security-suppressions.json"
+# Both files sit in the directory of the graph DB they describe
+# (``store.db_path.parent``): ``<repo>/.crg/`` for a local caller, the caller's
+# own namespace dir in ``multi`` mode. Keying them by repo root instead would
+# let one namespace overwrite or suppress what another reads.
+_SUPPRESSIONS_FILENAME = "security-suppressions.json"
 _LAST_SCAN_CACHE_FILENAME = "security-last-scan.json"
 
 
@@ -3733,7 +3737,7 @@ def security_scan(
             else:
                 scoped_files = []
 
-        suppressions = _load_suppressions(root)
+        suppressions = _load_suppressions(store.db_path.parent)
         tags_by_node: dict[str, list[Tag]] = {}
 
         if engine == "semgrep":
@@ -3820,7 +3824,7 @@ def security_scan(
         }
         if scoped_files is not None:
             payload["scoped_files"] = scoped_files
-        _cache_last_scan(root, payload)
+        _cache_last_scan(store.db_path.parent, payload)
         _persist_security_tags(store, tags_by_node)
         return payload
     finally:
@@ -3843,8 +3847,9 @@ def security_report(
         The cached payload, a SARIF envelope, or
         ``{"error": "No prior scan found..."}`` when no scan has run yet.
     """
-    _, root = _get_store(repo_root)
-    cached = _load_last_scan(root)
+    store, _ = _get_store(repo_root)
+    store.close()
+    cached = _load_last_scan(store.db_path.parent)
     if cached is None:
         return {"error": "No prior scan found. Run security_scan first."}
     if format == "sarif":
@@ -3871,13 +3876,15 @@ def security_suppress(
     """
     if not rule_id:
         return {"error": "rule_id is required"}
-    _, root = _get_store(repo_root)
-    suppressions = set(_load_suppressions(root))
+    store, _ = _get_store(repo_root)
+    store.close()
+    state_dir = store.db_path.parent
+    suppressions = set(_load_suppressions(state_dir))
     if remove:
         suppressions.discard(rule_id)
     else:
         suppressions.add(rule_id)
-    _save_suppressions(root, sorted(suppressions))
+    _save_suppressions(state_dir, sorted(suppressions))
     return {
         "rule_id": rule_id,
         "suppressed": not remove,
@@ -3927,10 +3934,11 @@ def security_rule_list(
 # ---------------------------------------------------------------------------
 
 
-def _load_suppressions(root: Path) -> set[str]:
-    """Load the JSON-array suppression list. Returns ``set()`` if absent or
-    unreadable -- callers treat suppressions as best-effort."""
-    sup_path = root / _SUPPRESS_PATH_DEFAULT
+def _load_suppressions(state_dir: Path) -> set[str]:
+    """Load the JSON-array suppression list kept in ``state_dir``. Returns
+    ``set()`` if absent or unreadable -- callers treat suppressions as
+    best-effort."""
+    sup_path = state_dir / _SUPPRESSIONS_FILENAME
     if not sup_path.is_file():
         return set()
     try:
@@ -3942,23 +3950,23 @@ def _load_suppressions(root: Path) -> set[str]:
     return {str(item) for item in data}
 
 
-def _save_suppressions(root: Path, suppressions: list[str]) -> None:
-    """Persist the suppression list as a sorted JSON array."""
-    sup_path = root / _SUPPRESS_PATH_DEFAULT
+def _save_suppressions(state_dir: Path, suppressions: list[str]) -> None:
+    """Persist the suppression list in ``state_dir`` as a sorted JSON array."""
+    sup_path = state_dir / _SUPPRESSIONS_FILENAME
     sup_path.parent.mkdir(parents=True, exist_ok=True)
     sup_path.write_text(json.dumps(suppressions, indent=2), encoding="utf-8")
 
 
-def _cache_last_scan(root: Path, payload: dict[str, Any]) -> None:
+def _cache_last_scan(state_dir: Path, payload: dict[str, Any]) -> None:
     """Cache the most recent scan payload so ``security_report`` can re-emit it."""
-    cache_path = root / ".crg" / _LAST_SCAN_CACHE_FILENAME
+    cache_path = state_dir / _LAST_SCAN_CACHE_FILENAME
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     cache_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
 
-def _load_last_scan(root: Path) -> dict[str, Any] | None:
+def _load_last_scan(state_dir: Path) -> dict[str, Any] | None:
     """Return the cached scan payload, or ``None`` if absent/corrupt."""
-    cache_path = root / ".crg" / _LAST_SCAN_CACHE_FILENAME
+    cache_path = state_dir / _LAST_SCAN_CACHE_FILENAME
     if not cache_path.is_file():
         return None
     try:

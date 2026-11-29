@@ -20,9 +20,11 @@ Findings are persisted to `nodes.security_tags` as a JSON array of
 The four actions below operate on the graph DB at
 `<repo_root>/.crg/graph.db` (resolved from the
   server-configured default root, else cwd, when
-`repo_root` is omitted). Cached scan payloads land at
-`.crg/security-last-scan.json` and the
-suppression list at `.crg/security-suppressions.json`.
+`repo_root` is omitted). A caller of an HTTP server in `multi` auth mode
+uses its own namespace graph at `<CRG_DATA_DIR>/subs/<namespace>/graph.db`
+instead. The cached scan payload (`security-last-scan.json`) and the
+suppression list (`security-suppressions.json`) sit next to that graph DB,
+so each namespace has its own.
 
 ## Actions
 
@@ -106,7 +108,7 @@ The Tier 1 ruleset bundled with v2.0:
 ### `report`
 
 Re-emit the most recent scan in JSON or SARIF v2.1.0 format. Reads
-the cached payload at `.crg/security-last-scan.json`
+the cached payload (`security-last-scan.json` next to the graph DB)
 -- does not re-run the engine.
 
 | Param | Type | Default | Notes |
@@ -128,8 +130,8 @@ If no scan has run yet the action returns
 
 ### `suppress`
 
-Add (or remove) a `rule_id` from the persistent suppression list at
-`.crg/security-suppressions.json`. Suppressed rules
+Add (or remove) a `rule_id` from the persistent suppression list
+(`security-suppressions.json` next to the graph DB). Suppressed rules
 are silently dropped from subsequent `scan` results -- the rule
 itself is NOT removed from the engine, only filtered out at
 aggregation time.
