@@ -164,6 +164,38 @@ publishes the container on host loopback only
 (`CRG_CONFIG_DIR=/data/config`); graph state persists in the `crg-data`
 named volume. All state stays on your machine.
 
+### Multi-user: `multi` auth
+
+Set `auth = "multi"` and point `users_file` at a `users.toml` with one row
+per user (in docker, uncomment the `users.toml` mount in
+`docker-compose.yml`):
+
+```toml
+# config.toml
+[server]
+auth = "multi"
+users_file = "/data/config/users.toml"
+
+# users.toml
+[users.alice]
+token_hash = "scrypt$..."              # printf '%s' "$TOKEN" | hull token hash
+enabled = true
+namespace = "alice"                    # graph at <CRG_DATA_DIR>/subs/alice/graph.db
+allowed_roots = ["/srv/repos/alice"]   # directories alice's tools may read
+```
+
+Each namespace gets its own graph DB, security scan cache, and suppression
+list. `allowed_roots` bounds what a user's tools read: the `repo_root` (the
+explicit argument, else the server's default root, else the server's working
+directory), every extra root of a federated build, and every source file a
+tool opens must resolve inside one of the listed directories, with symlinks
+resolved first. Anything else is refused with a permission error before crg
+checks whether the path exists. An empty or missing `allowed_roots` grants
+nothing, so that user cannot analyze any repo. List paths as the server
+process sees them; in docker, mount the repos into the container and list
+the container paths. stdio, the CLI, and the `no-auth` / `token` modes have
+no per-user roots and are not restricted.
+
 ### Consuming: CLI or MCP
 
 CLI (local graphs, no server needed):
@@ -560,6 +592,7 @@ Sources: [Greptile](https://www.greptile.com/docs/introduction) · [Greptile pri
 - **Explicit selection** -- Cloud embedding errors are reported; the runtime does not silently switch models or fall back to local ONNX.
 - **Error handling** -- Tools return error strings with fix suggestions, never crash.
 - **Read-only config mount** -- Docker mode mounts only `config.toml` (and, for `multi`, `users.toml`) read-only; the repo is not mounted, and the port is published on host loopback.
+- **Per-user roots** -- In `multi` auth mode a user's tools read only paths under that user's `allowed_roots` in `users.toml`; an empty list grants nothing.
 - **SSRF-guarded endpoints** -- Custom `[models.*]` cell `base_url` values are validated before any outbound call.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
@@ -583,9 +616,15 @@ This plugin implements **TC-Local** (machine-bound, single trust principal), the
 | Mode | Graph DB | Cloud credentials | Who can read your data? |
 |---|---|---|---|
 | stdio (default) | `<repo>/.crg/graph.db` (git-ignored) | `[models.*]` cells in `~/.crg/config.toml` or `HULL_<TASK>_API_KEY` env; the pooled copy in `~/.hull/hull.db` is sealed with AES-256-GCM under `~/.hull/.credential-key` | Only your OS user |
-| HTTP self-host (`multi` auth) | Per-namespace `<CRG_DATA_DIR>/subs/<namespace>/graph.db` (default `~/.crg`) | Host-owned, same as stdio; users never submit keys | The host operator; each token's namespace sees only its own graph |
+| HTTP self-host (`multi` auth) | Per-namespace `<CRG_DATA_DIR>/subs/<namespace>/graph.db` (default `~/.crg`) | Host-owned, same as stdio; users never submit keys | The host operator; each token's namespace sees only its own graph, and its tools read only under that user's `allowed_roots` |
 
 ## Migration & changelog
+
+In `multi` auth mode, `allowed_roots` in `users.toml` is now enforced: a
+user's tools read only repos and files under that user's listed directories.
+A `multi` user with no `allowed_roots` can no longer analyze any repo. Add the
+directories each user should reach to `allowed_roots`, then restart the
+server. stdio, the CLI, and the `no-auth` / `token` modes are unchanged.
 
 Graph, security scan cache, and suppression state now use the package-owned
 `.crg/` directory. Run `graph(action="build", full_rebuild=true)`

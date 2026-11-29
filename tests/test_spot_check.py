@@ -7,6 +7,8 @@ from that result without re-running the query.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from crg.graph import GraphStore
@@ -161,15 +163,21 @@ def shared_repo(tmp_path, monkeypatch):
     return repo
 
 
-def _as_caller(monkeypatch, namespace: str | None) -> None:
-    """Make hull name ``namespace`` as the caller; ``None`` is a local caller."""
+def _as_caller(monkeypatch, namespace: str | None, *roots: Path) -> None:
+    """Make hull name ``namespace`` as the caller; ``None`` is a local caller.
+
+    A ``multi`` caller may read only below ``roots``, its allowed roots.
+    """
     import hull_core.auth.context as hull_ctx
 
     if namespace is None:
         ctx = hull_ctx.AuthContext.local()
     else:
         ctx = hull_ctx.AuthContext(
-            uid=namespace, namespace=namespace, mode="multi", allowed_roots=()
+            uid=namespace,
+            namespace=namespace,
+            mode="multi",
+            allowed_roots=tuple(str(r) for r in roots),
         )
     monkeypatch.setattr(hull_ctx, "current_user", lambda: ctx)
 
@@ -229,13 +237,13 @@ def test_namespace_spot_check_does_not_return_another_namespaces_result(
     root = str(shared_repo)
     target = _seed_callers(db_path_for_sub("alice"), shared_repo, "alice_only")
 
-    _as_caller(monkeypatch, "alice")
+    _as_caller(monkeypatch, "alice", shared_repo)
     assert query_graph(pattern="callers_of", target=target, repo_root=root)["edges"]
     alice = spot_check_last_callers(n=3, repo_root=root)
     assert (alice["status"], alice["target"]) == ("ok", target)
     assert len(alice["samples"]) == 2
 
-    _as_caller(monkeypatch, "bob")
+    _as_caller(monkeypatch, "bob", shared_repo)
     bob = spot_check_last_callers(n=3, repo_root=root)
     assert bob["status"] == "no_cache", bob.get("summary")
     assert bob["samples"] == []
@@ -256,7 +264,7 @@ def test_namespace_spot_check_keeps_each_repo_result_apart(
     (other / ".git").mkdir()
     target = _seed_callers(db_path_for_sub("alice"), shared_repo, "in_repo")
 
-    _as_caller(monkeypatch, "alice")
+    _as_caller(monkeypatch, "alice", shared_repo, other)
     query_graph(pattern="callers_of", target=target, repo_root=str(shared_repo))
     spot = spot_check_last_callers(n=3, repo_root=str(other))
     assert spot["status"] == "no_cache", spot.get("summary")

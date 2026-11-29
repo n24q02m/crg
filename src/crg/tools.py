@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import settings
+from .credential_state import ensure_caller_may_access
 from .embeddings import (
     EmbeddingStore,
     embed_all_nodes,
@@ -314,8 +315,11 @@ def _validate_repo_root(path: Path) -> Path:
 
     Ensures the path is an existing directory that contains a ``.git``
     or ``.crg`` directory, preventing arbitrary file-system
-    traversal via the ``repo_root`` parameter.
+    traversal via the ``repo_root`` parameter. A ``multi`` mode caller is
+    checked against its ``allowed_roots`` first, so a refusal does not
+    reveal whether a path outside them exists.
     """
+    ensure_caller_may_access(path)
     resolved = path.resolve()
     if not resolved.is_dir():
         raise ValueError(f"repo_root is not an existing directory: {resolved}")
@@ -355,7 +359,9 @@ def _get_store(repo_root: str | None = None) -> tuple[GraphStore, Path]:
 
     Resolution order: the explicit ``repo_root`` argument, then the
     server-installed default (``set_default_repo_root``), then
-    ``find_project_root()`` from the process cwd.
+    ``find_project_root()`` from the process cwd. Whichever root wins must
+    sit inside a ``multi`` mode caller's ``allowed_roots``; every tool that
+    takes ``repo_root`` resolves it here.
     """
     if repo_root:
         root = _validate_repo_root(Path(repo_root))
@@ -363,6 +369,7 @@ def _get_store(repo_root: str | None = None) -> tuple[GraphStore, Path]:
         root = _validate_repo_root(Path(_default_repo_root))
     else:
         root = find_project_root()
+        ensure_caller_may_access(root)
     db_path = get_db_path(root)
     return GraphStore(db_path), root
 
@@ -412,15 +419,19 @@ def build_or_update_graph(
             to register and parse alongside ``repo_root``. Each entry is
             registered with :class:`RepoRegistry` and contributes nodes
             tagged with that repo's ``repo_id``. ``None`` (default) =
-            single-root build using only ``repo_root``.
+            single-root build using only ``repo_root``. Each entry must sit
+            inside a ``multi`` mode caller's ``allowed_roots``.
 
     Returns:
         Summary with files_parsed/updated, node/edge counts, and errors.
     """
+    extra_roots = [Path(r) for r in roots or []]
+    for extra_root in extra_roots:
+        ensure_caller_may_access(extra_root)
     store, root = _get_store(repo_root)
     try:
-        if roots:
-            return _full_build_federated(store, root, [Path(r) for r in roots])
+        if extra_roots:
+            return _full_build_federated(store, root, extra_roots)
 
         if full_rebuild:
             result = full_build(root, store)
@@ -1134,6 +1145,10 @@ def _scan_dynamic_dispatch_hints(
     hits: list[dict[str, Any]] = []
     for fp in candidate_files:
         try:
+            # Graph paths can come from an imported export, so they are
+            # checked against a multi mode caller's allowed_roots too
+            # (PermissionError is an OSError).
+            ensure_caller_may_access(Path(fp))
             text = Path(fp).read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
@@ -1915,6 +1930,9 @@ def spot_check_last_callers(
         snippet = ""
         if file_path and line_no > 0:
             try:
+                # Edge paths come from the graph, which an import can fill;
+                # PermissionError (an OSError) lands in the fallback below.
+                ensure_caller_may_access(Path(file_path))
                 lines = (
                     Path(file_path)
                     .read_text(encoding="utf-8", errors="replace")
@@ -3764,6 +3782,12 @@ def security_scan(
             else:
                 for fp in scoped_files:
                     p = Path(fp)
+                    # Impacted files come from graph paths, which an import
+                    # can fill; skip what the caller may not read.
+                    try:
+                        ensure_caller_may_access(p)
+                    except PermissionError:
+                        continue
                     if not p.is_file():
                         continue
                     result = scanner.scan_path(p)

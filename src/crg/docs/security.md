@@ -26,6 +26,15 @@ instead. The cached scan payload (`security-last-scan.json`) and the
 suppression list (`security-suppressions.json`) sit next to that graph DB,
 so each namespace has its own.
 
+A `multi` caller may only scan inside its `allowed_roots` from
+`users.toml`. The `repo_root` (explicit, server default, or the server's
+working directory) must resolve inside one of those directories, with
+symlinks resolved first, or every action that takes `repo_root` fails with a
+permission error. A `scan` with `engine="semgrep"` and `scope="impact"`
+also skips impacted files that resolve outside them. An empty
+`allowed_roots` grants nothing.
+stdio, the CLI, and the `no-auth` / `token` modes are not restricted.
+
 ## Actions
 
 ### `scan`

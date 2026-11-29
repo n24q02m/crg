@@ -11,9 +11,11 @@ end user never sees or submits them (BYOK cut).
 What remains here is the data-isolation half: in auth mode ``multi`` the
 authenticated user's namespace scopes the graph database at
 ``subs/<namespace>/graph.db`` under ``CRG_DATA_DIR`` so concurrent users on
-one process never see each other's graph. Modes no-auth/token keep one
-shared namespace and therefore the repo-local ``graph.db`` (same file the
-CLI uses — host indexing and serving stay consistent).
+one process never see each other's graph, and every path a tool touches must
+sit inside that user's ``allowed_roots`` (:func:`ensure_caller_may_access`).
+Modes no-auth/token keep one shared namespace and therefore the repo-local
+``graph.db`` (same file the CLI uses — host indexing and serving stay
+consistent).
 """
 
 from __future__ import annotations
@@ -170,3 +172,20 @@ def get_current_sub() -> str | None:
         _sub_data_dir(sub)
         return sub
     return None
+
+
+def ensure_caller_may_access(path: Path) -> None:
+    """Raise ``PermissionError`` if the caller may not touch ``path``.
+
+    In auth mode ``multi`` the caller is the ``users.toml`` user hull bound to
+    the request, and ``path`` must resolve inside one of that user's
+    ``allowed_roots`` (an empty list grants nothing; symlinks are resolved
+    first). stdio, the CLI and the single-namespace HTTP modes (no-auth/token)
+    have no per-user roots, so they are not restricted here.
+    """
+    from hull_core.auth import ensure_path_allowed
+    from hull_core.auth.context import current_user
+
+    ctx = current_user()
+    if ctx.mode == "multi":
+        ensure_path_allowed(ctx, path)
