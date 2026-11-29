@@ -827,6 +827,8 @@ async def config(
 
 def _config_status(repo_root: str | None) -> dict[str, Any]:
     """Return server status."""
+    from hull_core.auth.context import IdentityNotBoundError
+
     from .tools import _get_store
 
     version = _pkg_version
@@ -865,6 +867,9 @@ def _config_status(repo_root: str | None) -> dict[str, Any]:
             }
         finally:
             store.close()
+    except IdentityNotBoundError:
+        # A RuntimeError, but an unnamed caller is not "no graph yet".
+        raise
     except (RuntimeError, ValueError):
         return {
             "status": "ok",
@@ -909,6 +914,8 @@ def _config_set(key: str, value: str) -> dict[str, Any]:
 
 def _config_cache_clear(repo_root: str | None) -> dict[str, Any]:
     """Clear all embeddings from the graph."""
+    from hull_core.auth.context import IdentityNotBoundError
+
     from .tools import _get_store
 
     try:
@@ -929,6 +936,9 @@ def _config_cache_clear(repo_root: str | None) -> dict[str, Any]:
                 emb_store.close()
         finally:
             store.close()
+    except IdentityNotBoundError:
+        # A RuntimeError, but an unnamed caller is not "nothing to clear".
+        raise
     except (RuntimeError, ValueError):
         return {"status": "cache cleared", "embeddings_removed": 0}
 

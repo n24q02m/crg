@@ -3468,6 +3468,8 @@ def get_docs_section(section_name: str, repo_root: str | None = None) -> dict[st
     """
     import re as _re
 
+    from hull_core.auth.context import IdentityNotBoundError
+
     search_roots: list[Path] = []
 
     if repo_root:
@@ -3477,6 +3479,9 @@ def get_docs_section(section_name: str, repo_root: str | None = None) -> dict[st
         _, root = _get_store(repo_root)
         if root not in search_roots:
             search_roots.append(root)
+    except IdentityNotBoundError:
+        # A RuntimeError, but an unnamed caller must not be served.
+        raise
     except (RuntimeError, ValueError):
         pass
 

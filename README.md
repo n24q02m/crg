@@ -593,6 +593,7 @@ Sources: [Greptile](https://www.greptile.com/docs/introduction) · [Greptile pri
 - **Read-only config mount** -- Docker mode mounts only `config.toml` (and, for `multi`, `users.toml`) read-only; the repo is not mounted, and the port is published on host loopback.
 - **Per-user roots** -- In `multi` auth mode a user's tools read only paths under that user's `allowed_roots` in `users.toml`; an empty list grants nothing.
 - **SSRF-guarded endpoints** -- Custom `[models.*]` cell `base_url` values are validated before any outbound call.
+- **Caller-bound tasks** -- In `multi` auth mode a tool call that runs as a background task uses the graph of the caller who submitted it. If the caller cannot be identified, the call fails; it never falls back to the shared repo-local graph.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
