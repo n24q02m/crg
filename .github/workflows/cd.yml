@@ -71,7 +71,7 @@ jobs:
       # learn the version it WOULD publish, so the PyPI-collision guard below can fire
       # BEFORE the real run creates a git tag or GitHub Release. Same action + SHA and
       # same prerelease inputs as the real step, run against the same untouched checkout.
-      - uses: n24q02m/better-semantic-release@77b49fa0e53dac77a29c6aa47500bae176f22ae4 # v1.13.2
+      - uses: n24q02m/better-semantic-release@f8b291132035115000d3905358f843fb801d35e9 # v1.13.3
         id: dryrun
         if: inputs.publish_existing_tag == ''
         with:
@@ -141,7 +141,7 @@ jobs:
       # Tag only. GitHub refuses new assets on an immutable release once it is
       # published, so the release is created below as a draft, release-lock uploads
       # into the draft and finalize-release publishes it after the last asset.
-      - uses: n24q02m/better-semantic-release@77b49fa0e53dac77a29c6aa47500bae176f22ae4 # v1.13.2
+      - uses: n24q02m/better-semantic-release@f8b291132035115000d3905358f843fb801d35e9 # v1.13.3
         id: release
         if: inputs.publish_existing_tag == ''
         with:
