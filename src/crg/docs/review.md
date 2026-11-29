@@ -57,7 +57,7 @@ Generate focused, token-efficient review context for code changes. Combines impa
 
 ### Ownership and health
 
-The ownership report reads git history only; nothing is written to the graph.
+The ownership report reads git history only; nothing is written to the graph. It covers only paths below `repo_root`: when the root is a subdirectory of a git repository, changed files, hotspots, coupling partners and module files outside that subdirectory are left out, and so is any path that is a symlink.
 
 - `files`: one entry per changed file with `owners` (name, email, `lines`, `line_share`, `commits`, `commit_share`), `bus_factor`, `churn` (`commits`, `added`, `deleted`) and `is_hotspot`. Line shares come from `git blame` of the current file; commit shares come from `git shortlog` of the file.
 - `modules`: the same owner and bus-factor data per directory of the changed files.

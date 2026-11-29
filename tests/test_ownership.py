@@ -611,6 +611,28 @@ def test_binary_deleted_root_and_outside_files(
     assert unused[0] == "gone"
 
 
+def test_changed_files_outside_the_root_are_left_out(
+    tmp_path: Path, monkeypatch
+) -> None:
+    top = tmp_path.resolve() / "top"
+    root = top / "pkg"
+    root.mkdir(parents=True)
+    (root / "a.py").write_text("a = 1\n", encoding="utf-8")
+    # The root itself and a path that climbs out of it are dropped.
+    targets = git_mining._relative_targets(top, root, ["a.py", ".", "../b.py"])
+    assert targets == ["pkg/a.py"]
+    # A root outside the git top level reports nothing.
+    assert git_mining._relative_targets(tmp_path / "elsewhere", root, ["a.py"]) == []
+
+    # Python 3.11 and 3.12 raise on a symlink loop and name the path. The
+    # file is dropped instead, so that path never reaches an error message.
+    def loop(self, strict=False):
+        raise RuntimeError(f"Symlink loop from {str(self)!r}")
+
+    monkeypatch.setattr(Path, "resolve", loop)
+    assert git_mining._relative_targets(top, root, ["a.py"]) == []
+
+
 def test_blame_failure_is_reported_as_git_error(owned_repo: Path, monkeypatch) -> None:
     real = git_mining._git_proc
 
@@ -890,6 +912,7 @@ def test_activity_is_unknown_when_the_window_is_not_fully_read(
 
 def test_recent_activity_skips_unusable_lines(tmp_path: Path, monkeypatch) -> None:
     run = git_mining._OwnershipRun(
+        tmp_path,
         tmp_path,
         max_blame_bytes=1,
         max_commits=1,

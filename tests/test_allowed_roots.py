@@ -11,6 +11,9 @@ any repo.
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import patch
@@ -376,3 +379,138 @@ def test_semgrep_impact_scan_skips_a_graph_path_outside_allowed_roots(
     assert payload["scope"] == "impact"
     assert Path(abs_a) in scanned
     assert Path(abs_secret) not in scanned
+
+
+# ---------------------------------------------------------------------------
+# The review's ownership report stays under the repo root
+# ---------------------------------------------------------------------------
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", "-C", str(repo), *args],
+        check=True,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        env={
+            **os.environ,
+            "GIT_AUTHOR_NAME": "Dev",
+            "GIT_AUTHOR_EMAIL": "dev@example.invalid",
+            "GIT_COMMITTER_NAME": "Dev",
+            "GIT_COMMITTER_EMAIL": "dev@example.invalid",
+        },
+    )
+
+
+def _commit(repo: Path, lines: dict[str, str], msg: str) -> None:
+    for rel, line in lines.items():
+        path = repo / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(f"{line}\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", msg)
+
+
+@pytest.fixture
+def subdir_root(tmp_path: Path, monkeypatch) -> Path:
+    """The ``pkg`` subdirectory of a git repo, used as the repo root.
+
+    ``pkg/inside.py`` changes in all four commits, together with
+    ``pkg/util.py`` twice and with ``other/hot.py`` (outside the root) three
+    times. ``README.md`` sits at the top level, outside the root.
+    """
+    monkeypatch.setenv("CRG_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setattr(tools, "_default_repo_root", None)
+    top = tmp_path / "mono"
+    top.mkdir()
+    _git(top, "init", "-q")
+    _commit(
+        top,
+        {
+            "pkg/inside.py": "a = 1",
+            "pkg/util.py": "u = 1",
+            "other/hot.py": "h = 1",
+            "README.md": _MARKER,
+        },
+        "feat: start",
+    )
+    _commit(
+        top,
+        {"pkg/inside.py": "b = 2", "pkg/util.py": "v = 2", "other/hot.py": "i = 2"},
+        "feat: two",
+    )
+    _commit(top, {"pkg/inside.py": "c = 3", "other/hot.py": "j = 3"}, "feat: three")
+    _commit(top, {"pkg/inside.py": "d = 4"}, "feat: four")
+    root = top / "pkg"
+    (root / ".crg").mkdir()
+    return root
+
+
+def _ownership(root: Path, changed_files: list[str]) -> dict:
+    result = tools.get_review_context(
+        changed_files=changed_files, repo_root=str(root), include_source=False
+    )
+    ownership = result["context"]["ownership"]
+    assert ownership["available"] is True
+    return ownership
+
+
+@pytest.mark.parametrize("mode", ["multi", "local"])
+def test_review_ownership_stays_under_a_subdirectory_root(
+    subdir_root, monkeypatch, mode: str
+) -> None:
+    _bind(monkeypatch, mode, (subdir_root,))
+    ownership = _ownership(
+        subdir_root,
+        [
+            "inside.py",
+            ".",
+            "../README.md",
+            "../other/hot.py",
+            str(subdir_root.parent / "README.md"),
+        ],
+    )
+    # other/hot.py has more commits than pkg/util.py and changes with
+    # pkg/inside.py more often, but it is outside the root.
+    assert {
+        "files": [f["path"] for f in ownership["files"]],
+        "modules": [m["path"] for m in ownership["modules"]],
+        "hotspots": [h["path"] for h in ownership["hotspots"]],
+        "coupling": [(c["source"], c["target"]) for c in ownership["coupling"]],
+    } == {
+        "files": ["pkg/inside.py"],
+        "modules": ["pkg"],
+        "hotspots": ["pkg/inside.py", "pkg/util.py"],
+        "coupling": [("pkg/inside.py", "pkg/util.py")],
+    }
+    report = json.dumps(ownership)
+    assert "README" not in report
+    assert "other/" not in report
+
+
+def test_review_ownership_does_not_follow_a_changed_symlink_out_of_the_root(
+    subdir_root, monkeypatch
+) -> None:
+    (subdir_root / "link.py").symlink_to(Path("..") / "README.md")
+    _bind(monkeypatch, "multi", (subdir_root,))
+    ownership = _ownership(subdir_root, ["inside.py", "link.py"])
+    assert [f["path"] for f in ownership["files"]] == ["pkg/inside.py"]
+    assert "README" not in json.dumps(ownership)
+
+
+def test_review_ownership_skips_a_committed_symlink_in_a_module(
+    subdir_root, monkeypatch
+) -> None:
+    top = subdir_root.parent
+    # Blaming the link would stat and read the outside file it points at.
+    (top / "blob.bin").write_bytes(b"\0" * 8)
+    (subdir_root / "blob.bin").symlink_to(Path("..") / "blob.bin")
+    _git(top, "add", "-A")
+    _git(top, "commit", "-q", "-m", "feat: link")
+    _bind(monkeypatch, "multi", (subdir_root,))
+    ownership = _ownership(subdir_root, ["inside.py"])
+    (module,) = ownership["modules"]
+    assert module["path"] == "pkg"
+    assert (module["files_total"], module["files_analyzed"]) == (2, 2)
+    assert "blob.bin" not in json.dumps(ownership)
