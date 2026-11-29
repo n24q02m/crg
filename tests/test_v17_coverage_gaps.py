@@ -23,11 +23,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from crg.incremental import get_db_path
 from crg.tools import (
     _LAST_CALLERS_RESULT,
     _build_response_header,
     _filter_valid_paths,
     _get_source_snippets,
+    _last_result_key,
     _list_kinds_in_graph,
     _looks_like_literal_identifier,
     _scan_dynamic_dispatch_hints,
@@ -189,7 +191,7 @@ class TestSpotCheckEdgeCases:
         response with empty samples instead of attempting a sample."""
         repo = _make_minimal_repo(tmp_path)
         # Inject a cache entry with no edges.
-        _LAST_CALLERS_RESULT[str(repo.resolve())] = {
+        _LAST_CALLERS_RESULT[_last_result_key(get_db_path(repo), repo)] = {
             "pattern": "callers_of",
             "target": "foo",
             "edges": [],
@@ -204,7 +206,7 @@ class TestSpotCheckEdgeCases:
         """When the cached edge points at a file that can't be read, the
         snippet is `(could not read file)` and the sample is still returned."""
         repo = _make_minimal_repo(tmp_path)
-        _LAST_CALLERS_RESULT[str(repo.resolve())] = {
+        _LAST_CALLERS_RESULT[_last_result_key(get_db_path(repo), repo)] = {
             "pattern": "callers_of",
             "target": "foo",
             "edges": [

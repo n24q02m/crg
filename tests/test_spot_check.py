@@ -144,3 +144,120 @@ def test_spot_check_n_clamped_to_available_edges(repo_with_callers):
     assert spot["status"] == "ok"
     # 5 callers in fixture; n=99 clamps to 5.
     assert len(spot["samples"]) == 5
+
+
+# ---------------------------------------------------------------------------
+# Multi mode: the last result belongs to the caller's namespace graph
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def shared_repo(tmp_path, monkeypatch):
+    """One host repo that several multi-mode namespaces all point at."""
+    monkeypatch.setenv("CRG_DATA_DIR", str(tmp_path / "data"))
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / ".git").mkdir()
+    return repo
+
+
+def _as_caller(monkeypatch, namespace: str | None) -> None:
+    """Make hull name ``namespace`` as the caller; ``None`` is a local caller."""
+    import hull_core.auth.context as hull_ctx
+
+    if namespace is None:
+        ctx = hull_ctx.AuthContext.local()
+    else:
+        ctx = hull_ctx.AuthContext(
+            uid=namespace, namespace=namespace, mode="multi", allowed_roots=()
+        )
+    monkeypatch.setattr(hull_ctx, "current_user", lambda: ctx)
+
+
+def _seed_callers(db_path, repo, name: str) -> str:
+    """Index two callers of ``name`` in ``repo`` into the graph at ``db_path``."""
+    target_py = repo / f"{name}.py"
+    target_py.write_text(f"def {name}():\n    return 1\n")
+    abs_target = str(target_py)
+    store = GraphStore(str(db_path))
+    try:
+        for kind, node_name in (("File", abs_target), ("Function", name)):
+            store.upsert_node(
+                NodeInfo(
+                    kind=kind,
+                    name=node_name,
+                    file_path=abs_target,
+                    line_start=1,
+                    line_end=2,
+                    language="python",
+                )
+            )
+        for i in range(2):
+            caller_py = repo / f"{name}_caller_{i}.py"
+            caller_py.write_text(f"def use_{i}():\n    return {name}()\n")
+            fp = str(caller_py)
+            store.upsert_node(
+                NodeInfo(
+                    kind="Function",
+                    name=f"use_{i}",
+                    file_path=fp,
+                    line_start=1,
+                    line_end=2,
+                    language="python",
+                )
+            )
+            store.upsert_edge(
+                EdgeInfo(
+                    kind="CALLS",
+                    source=f"{fp}::use_{i}",
+                    target=f"{abs_target}::{name}",
+                    file_path=fp,
+                    line=2,
+                )
+            )
+        store.commit()
+    finally:
+        store.close()
+    return f"{abs_target}::{name}"
+
+
+def test_namespace_spot_check_does_not_return_another_namespaces_result(
+    shared_repo, monkeypatch
+):
+    from crg.credential_state import db_path_for_sub
+
+    root = str(shared_repo)
+    target = _seed_callers(db_path_for_sub("alice"), shared_repo, "alice_only")
+
+    _as_caller(monkeypatch, "alice")
+    assert query_graph(pattern="callers_of", target=target, repo_root=root)["edges"]
+    alice = spot_check_last_callers(n=3, repo_root=root)
+    assert (alice["status"], alice["target"]) == ("ok", target)
+    assert len(alice["samples"]) == 2
+
+    _as_caller(monkeypatch, "bob")
+    bob = spot_check_last_callers(n=3, repo_root=root)
+    assert bob["status"] == "no_cache", bob.get("summary")
+    assert bob["samples"] == []
+
+    _as_caller(monkeypatch, None)
+    host = spot_check_last_callers(n=3, repo_root=root)
+    assert host["status"] == "no_cache", host.get("summary")
+
+
+def test_namespace_spot_check_keeps_each_repo_result_apart(
+    shared_repo, tmp_path, monkeypatch
+):
+    """One namespace graph indexes several repos; each keeps its own result."""
+    from crg.credential_state import db_path_for_sub
+
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / ".git").mkdir()
+    target = _seed_callers(db_path_for_sub("alice"), shared_repo, "in_repo")
+
+    _as_caller(monkeypatch, "alice")
+    query_graph(pattern="callers_of", target=target, repo_root=str(shared_repo))
+    spot = spot_check_last_callers(n=3, repo_root=str(other))
+    assert spot["status"] == "no_cache", spot.get("summary")
+    assert spot_check_last_callers(n=3, repo_root=str(shared_repo))["target"] == target
