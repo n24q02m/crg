@@ -4,10 +4,12 @@ from unittest.mock import patch
 import pytest
 
 from crg.graph import GraphStore
+from crg.incremental import get_db_path
 from crg.parser import NodeInfo
 from crg.tools import (
     _LAST_CALLERS_RESULT,
     _get_source_snippets,
+    _last_result_key,
     get_review_context,
     spot_check_last_callers,
 )
@@ -23,7 +25,7 @@ def repo_with_cache(tmp_path):
     file_path = tmp_path / "test.py"
     file_path.write_text("def hello(): pass")
 
-    _LAST_CALLERS_RESULT[str(tmp_path.resolve())] = {
+    _LAST_CALLERS_RESULT[_last_result_key(get_db_path(tmp_path), tmp_path)] = {
         "pattern": "callers_of",
         "target": "test.py::hello",
         "edges": [

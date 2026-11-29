@@ -821,10 +821,19 @@ _QUERY_PATTERNS = {
     "file_summary": "Get a summary of all nodes in a file",
 }
 
-# #318: cache of the last call-graph query response per repo_root so the
-# spot_check action can fetch source snippets for N random callsites
-# without re-running the query. Keyed by ``str(root.resolve())``.
-_LAST_CALLERS_RESULT: dict[str, dict[str, Any]] = {}
+# #318: cache of the last call-graph query response so the spot_check action
+# can fetch source snippets for N random callsites without re-running the
+# query. Keyed by ``_last_result_key``: the graph DB the query read (the
+# repo's own ``.crg/graph.db`` for a local caller, the caller's namespace graph
+# in ``multi`` mode) and the repo root, since one namespace graph can index
+# several repos. Keying by repo root alone would hand one namespace's last
+# result, and the snippets read at its edges, to another.
+_LAST_CALLERS_RESULT: dict[tuple[str, str], dict[str, Any]] = {}
+
+
+def _last_result_key(db_path: Path, root: Path) -> tuple[str, str]:
+    """Cache key of the last call-graph result for ``db_path`` and ``root``."""
+    return str(Path(db_path).resolve()), str(root.resolve())
 
 
 def _list_kinds_in_graph(store: Any) -> list[str] | None:
@@ -1416,7 +1425,7 @@ def _add_query_response_decorations(
         "inheritors_of",
         "importers_of",
     ):
-        _LAST_CALLERS_RESULT[str(root.resolve())] = {
+        _LAST_CALLERS_RESULT[_last_result_key(store.db_path, root)] = {
             "pattern": pattern,
             "target": target,
             "edges": list(edges_out),
@@ -1874,8 +1883,9 @@ def spot_check_last_callers(
     """
     import random
 
-    _, root = _get_store(repo_root)
-    cached = _LAST_CALLERS_RESULT.get(str(root.resolve()))
+    store, root = _get_store(repo_root)
+    store.close()
+    cached = _LAST_CALLERS_RESULT.get(_last_result_key(store.db_path, root))
     if not cached:
         return {
             "status": "no_cache",
