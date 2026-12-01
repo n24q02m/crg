@@ -278,15 +278,21 @@ def shared_repo(tmp_path: Path, monkeypatch) -> Path:
     return repo
 
 
-def _as_caller(monkeypatch, namespace: str | None) -> None:
-    """Make hull name ``namespace`` as the caller; ``None`` is a local caller."""
+def _as_caller(monkeypatch, namespace: str | None, repo: Path) -> None:
+    """Make hull name ``namespace`` as the caller; ``None`` is a local caller.
+
+    A ``multi`` caller is granted ``repo`` as its only allowed root.
+    """
     import hull_core.auth.context as hull_ctx
 
     if namespace is None:
         ctx = hull_ctx.AuthContext.local()
     else:
         ctx = hull_ctx.AuthContext(
-            uid=namespace, namespace=namespace, mode="multi", allowed_roots=()
+            uid=namespace,
+            namespace=namespace,
+            mode="multi",
+            allowed_roots=(str(repo),),
         )
     monkeypatch.setattr(hull_ctx, "current_user", lambda: ctx)
 
@@ -321,18 +327,18 @@ def test_namespace_scan_does_not_replace_another_namespaces_report(
     root = str(shared_repo)
     _seed_sql_sink(db_path_for_sub("alice"))
 
-    _as_caller(monkeypatch, "alice")
+    _as_caller(monkeypatch, "alice", shared_repo)
     assert security_scan(repo_root=root)["total"] == 1
-    _as_caller(monkeypatch, "bob")
+    _as_caller(monkeypatch, "bob", shared_repo)
     assert security_scan(repo_root=root)["total"] == 0
 
-    _as_caller(monkeypatch, "alice")
+    _as_caller(monkeypatch, "alice", shared_repo)
     assert security_report(repo_root=root)["total"] == 1
-    _as_caller(monkeypatch, "bob")
+    _as_caller(monkeypatch, "bob", shared_repo)
     assert security_report(repo_root=root)["total"] == 0
     assert not (shared_repo / ".crg").exists(), "a namespace wrote into the repo"
 
-    _as_caller(monkeypatch, None)
+    _as_caller(monkeypatch, None, shared_repo)
     assert "No prior scan" in security_report(repo_root=root)["error"]
 
 
@@ -346,20 +352,20 @@ def test_namespace_suppression_does_not_hide_another_namespaces_findings(
         _seed_sql_sink(db_path_for_sub(namespace))
     _seed_sql_sink(shared_repo / ".crg" / "graph.db")
 
-    _as_caller(monkeypatch, "alice")
+    _as_caller(monkeypatch, "alice", shared_repo)
     assert security_suppress(repo_root=root, rule_id=_SQL_RULE)["total_suppressed"] == 1
     assert security_scan(repo_root=root)["total"] == 0
 
-    _as_caller(monkeypatch, "bob")
+    _as_caller(monkeypatch, "bob", shared_repo)
     bob = security_scan(repo_root=root)
     assert (bob["total"], bob["suppressed_count"]) == (1, 0)
     assert security_suppress(repo_root=root, rule_id="cwe-78")["total_suppressed"] == 1
 
-    _as_caller(monkeypatch, None)
+    _as_caller(monkeypatch, None, shared_repo)
     host = security_scan(repo_root=root)
     assert (host["total"], host["suppressed_count"]) == (1, 0)
 
-    _as_caller(monkeypatch, "alice")
+    _as_caller(monkeypatch, "alice", shared_repo)
     assert (
         security_suppress(repo_root=root, rule_id=_SQL_RULE, remove=True)[
             "total_suppressed"

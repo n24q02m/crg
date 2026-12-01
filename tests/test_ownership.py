@@ -611,6 +611,28 @@ def test_binary_deleted_root_and_outside_files(
     assert unused[0] == "gone"
 
 
+def test_changed_files_outside_the_root_are_left_out(
+    tmp_path: Path, monkeypatch
+) -> None:
+    top = tmp_path.resolve() / "top"
+    root = top / "pkg"
+    root.mkdir(parents=True)
+    (root / "a.py").write_text("a = 1\n", encoding="utf-8")
+    # The root itself and a path that climbs out of it are dropped.
+    targets = git_mining._relative_targets(top, root, ["a.py", ".", "../b.py"])
+    assert targets == ["pkg/a.py"]
+    # A root outside the git top level reports nothing.
+    assert git_mining._relative_targets(tmp_path / "elsewhere", root, ["a.py"]) == []
+
+    # Python 3.11 and 3.12 raise on a symlink loop and name the path. The
+    # file is dropped instead, so that path never reaches an error message.
+    def loop(self, strict=False):
+        raise RuntimeError(f"Symlink loop from {str(self)!r}")
+
+    monkeypatch.setattr(Path, "resolve", loop)
+    assert git_mining._relative_targets(top, root, ["a.py"]) == []
+
+
 def test_blame_failure_is_reported_as_git_error(owned_repo: Path, monkeypatch) -> None:
     real = git_mining._git_proc
 
@@ -891,6 +913,7 @@ def test_activity_is_unknown_when_the_window_is_not_fully_read(
 def test_recent_activity_skips_unusable_lines(tmp_path: Path, monkeypatch) -> None:
     run = git_mining._OwnershipRun(
         tmp_path,
+        tmp_path,
         max_blame_bytes=1,
         max_commits=1,
         git_timeout=5.0,
@@ -917,3 +940,104 @@ def test_stale_file_without_owners_has_unknown_owner_activity(
     stale = result["health"]["stale"]
     assert [s["path"] for s in stale] == ["src/core/engine.py"]
     assert stale[0]["owners_inactive"] is None
+
+
+def test_change_authors_and_recent_activity_are_scoped_to_repo_root(
+    tmp_path: Path, monkeypatch
+) -> None:
+    global_cfg = tmp_path / "global.gitconfig"
+    global_cfg.write_text("[user]\n\temail = host-admin@example.invalid\n", "utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(global_cfg))
+
+    top = tmp_path / "mono"
+    top.mkdir()
+    _git(top, "init", "-q")
+    _git(top, "config", "user.email", "mono-admin@example.invalid")
+    _git(top, "config", "user.name", "Mono Admin")
+
+    _append(top / "pkg" / "inside.py", [f"a_{i} = {i}" for i in range(4)])
+    _commit_as(top, ALICE_OLD, "feat: pkg alice", T0)
+
+    _append(top / "pkg" / "inside.py", [f"b_{i} = {i}" for i in range(4)])
+    _commit_as(top, BOB, "feat: pkg bob", T0 + DAY)
+
+    # Recent commits outside pkg/ must not affect activity or change_authors.
+    _append(top / "other" / "secret.py", ["bob_outside = 1"])
+    _commit_as(top, BOB, "feat: other bob", T0 + 397 * DAY)
+
+    _append(top / "other" / "secret.py", ["carol_outside = 1"])
+    _commit_as(top, CAROL, "feat: other carol", T0 + 398 * DAY)
+
+    pkg = top / "pkg"
+    result = analyze_ownership(
+        pkg, ["inside.py"], base="HEAD~1", now=T0 + 400 * DAY, stale_days=365
+    )
+    assert result["change_authors"] == []
+    assert result["history"]["commits_scanned"] == 2
+    reviewers = {r["email"]: r for r in result["suggested_reviewers"]}
+    assert set(reviewers) == {ALICE_OLD[1], BOB[1]}
+    assert reviewers[BOB[1]]["active"] is False
+    assert reviewers[BOB[1]]["last_active"] == T0 + DAY
+    assert result["health"]["stale"] == [
+        {
+            "path": "pkg/inside.py",
+            "age_days": 399,
+            "last_change": T0 + DAY,
+            "owners_inactive": True,
+        }
+    ]
+    report = json.dumps(result)
+    assert CAROL[1] not in report
+    assert "mono-admin@example.invalid" not in report
+    assert "host-admin@example.invalid" not in report
+
+    # When configured user.email is active under repo_root, exclude them.
+    _git(top, "config", "user.email", BOB[1])
+    with_active_cfg = analyze_ownership(
+        pkg, ["inside.py"], base="HEAD~1", now=T0 + 400 * DAY, stale_days=365
+    )
+    assert with_active_cfg["change_authors"] == [BOB[1]]
+    assert [r["email"] for r in with_active_cfg["suggested_reviewers"]] == [
+        ALICE_OLD[1]
+    ]
+
+
+def test_host_git_config_email_is_not_leaked_at_repo_top_when_inactive(
+    tmp_path: Path, monkeypatch
+) -> None:
+    global_cfg = tmp_path / "global.gitconfig"
+    global_cfg.write_text("[user]\n\temail = host-only@example.invalid\n", "utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(global_cfg))
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _append(repo / "a.py", ["x = 1"])
+    _commit_as(repo, ALICE_OLD, "feat: start", T0)
+
+    result = analyze_ownership(repo, ["a.py"], base=None, now=T0 + DAY)
+    assert result["change_authors"] == []
+
+    global_cfg.write_text(f"[user]\n\temail = {ALICE_OLD[1]}\n", "utf-8")
+    active_result = analyze_ownership(repo, ["a.py"], base=None, now=T0 + DAY)
+    assert active_result["change_authors"] == [ALICE_OLD[1]]
+    assert active_result["suggested_reviewers"] == []
+
+
+def test_root_outside_git_top_skips_history_and_activity(tmp_path: Path) -> None:
+    top = tmp_path / "top"
+    elsewhere = tmp_path / "elsewhere"
+    top.mkdir()
+    elsewhere.mkdir()
+    run = git_mining._OwnershipRun(
+        top,
+        elsewhere,
+        max_blame_bytes=1,
+        max_commits=1,
+        git_timeout=5.0,
+        deadline=float("inf"),
+    )
+    assert run.root_pathspec is None
+    assert run.history_log() == ""
+    assert git_mining._recent_activity(run, 0, 10) == ({}, False)
+    assert git_mining._change_authors(run, "HEAD~1", None, set()) == []

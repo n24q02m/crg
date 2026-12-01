@@ -385,12 +385,29 @@ def _owner_rows(
     return rows
 
 
+def _root_pathspec(top: Path, root: Path) -> list[str] | None:
+    """Return git pathspec args scoping history to ``root`` within ``top``.
+
+    Returns ``[]`` when ``root`` is the git top-level, ``["--", rel]`` when
+    ``root`` is a subdirectory of ``top``, or ``None`` when ``root`` does not
+    lie inside ``top``.
+    """
+    if root == top:
+        return []
+    try:
+        rel = root.relative_to(top).as_posix()
+    except ValueError:
+        return None
+    return ["--", rel]
+
+
 class _OwnershipRun:
     """Git access, caches and the time budget for one ``analyze_ownership`` call."""
 
     def __init__(
         self,
         top: Path,
+        root: Path,
         *,
         max_blame_bytes: int,
         max_commits: int,
@@ -398,17 +415,34 @@ class _OwnershipRun:
         deadline: float,
     ) -> None:
         self.top = top
+        self.root = root
+        self.root_pathspec = _root_pathspec(top, root)
         self.max_blame_bytes = max_blame_bytes
         self.max_commits = max_commits
         self.git_timeout = git_timeout
         self.deadline = deadline
         self.budget_exhausted = False
         self._blame: dict[str, tuple[dict[str, int], dict[str, str]] | str] = {}
+        self._below_root: dict[str, bool] = {}
 
     def out_of_time(self) -> bool:
         if time.monotonic() >= self.deadline:
             self.budget_exhausted = True
         return self.budget_exhausted
+
+    def below_root(self, rel: str) -> bool:
+        """Whether the git path ``rel`` (relative to the top) may be reported.
+
+        It must name a path below the analysed root, and that path must
+        resolve below the root without being a symlink.
+        """
+        if rel not in self._below_root:
+            path = self.top / rel
+            self._below_root[rel] = (
+                self.root in path.parents
+                and _resolve_below(self.root, path) is not None
+            )
+        return self._below_root[rel]
 
     def blame(self, rel: str) -> tuple[dict[str, int], dict[str, str]] | str:
         """Return ``(line_counts, names)`` or a skip reason string."""
@@ -467,15 +501,56 @@ class _OwnershipRun:
         value = (out or "").strip()
         return int(value) if value.isdigit() else None
 
+    def history_log(self) -> str:
+        """Bounded non-merge numstat log scoped to ``self.root``."""
+        if self.root_pathspec is None:
+            return ""
+        return (
+            _git_out(
+                self.top,
+                [
+                    "log",
+                    f"-n{self.max_commits}",
+                    "--no-merges",
+                    "--numstat",
+                    f"--format={_COMMIT_MARKER}%H%x09%at%x09%aE",
+                    "HEAD",
+                    *self.root_pathspec,
+                ],
+                self.git_timeout,
+            )
+            or ""
+        )
+
+
+def _resolve_below(root: Path, path: Path) -> Path | None:
+    """Return ``path`` resolved when it lies below ``root``, else ``None``.
+
+    The rule the review applies to source snippets: the resolved path must
+    be inside ``root`` (the root itself does not count) and ``path`` must not
+    be a symlink, so no link takes the report outside the root.
+    """
+    try:
+        if path.is_symlink():
+            return None
+        resolved = path.resolve()
+    except (OSError, RuntimeError, ValueError):
+        return None
+    return resolved if root in resolved.parents else None
+
 
 def _relative_targets(top: Path, root: Path, changed_files: Iterable[str]) -> list[str]:
+    """Top-relative paths of the changed files that lie below ``root``."""
     rels: list[str] = []
     for raw in changed_files:
         path = Path(raw)
         if not path.is_absolute():
             path = root / path
+        resolved = _resolve_below(root, path)
+        if resolved is None:
+            continue
         try:
-            rels.append(path.resolve().relative_to(top).as_posix())
+            rels.append(resolved.relative_to(top).as_posix())
         except ValueError:
             continue
     return list(dict.fromkeys(rels))
@@ -498,7 +573,7 @@ def _hotspots(
     for path in ranked:
         if file_commits[path] < min_commits or len(hotspots) >= limit:
             break
-        if not (run.top / path).is_file():
+        if not run.below_root(path) or not (run.top / path).is_file():
             continue
         hotspots.append(
             {
@@ -537,7 +612,11 @@ def _coupling(
             if co_changes < min_co_changes or found >= per_file:
                 break
             confidence = co_changes / len(with_file)
-            if confidence < min_confidence or not (run.top / partner).is_file():
+            if (
+                confidence < min_confidence
+                or not run.below_root(partner)
+                or not (run.top / partner).is_file()
+            ):
                 continue
             found += 1
             pairs.append(
@@ -654,21 +733,46 @@ def _possibly_unused(
 
 
 def _change_authors(
-    top: Path,
+    run: _OwnershipRun,
     base: str | None,
     exclude_authors: Iterable[str] | None,
-    timeout: float,
+    root_authors: set[str],
 ) -> list[str]:
     if exclude_authors is not None:
-        return _canonical_emails(top, exclude_authors, timeout)
+        return _canonical_emails(run.top, exclude_authors, run.git_timeout)
+    if run.root_pathspec is None:
+        return []
     raw: list[str] = []
     if base:
         log = _git_out(
-            top, ["log", "--no-merges", "--format=%aE", f"{base}..HEAD"], timeout
+            run.top,
+            [
+                "log",
+                "--no-merges",
+                "--format=%aE",
+                f"{base}..HEAD",
+                *run.root_pathspec,
+            ],
+            run.git_timeout,
         )
         raw += (log or "").split("\n")
-    raw += (_git_out(top, ["config", "user.email"], timeout) or "").split("\n")
-    return _canonical_emails(top, raw, timeout)
+    local_email = (
+        _git_out(run.top, ["config", "--local", "user.email"], run.git_timeout)
+        if not run.root_pathspec
+        else None
+    )
+    if local_email and local_email.strip():
+        raw += local_email.split("\n")
+    else:
+        configured = _canonical_emails(
+            run.top,
+            (_git_out(run.top, ["config", "user.email"], run.git_timeout) or "").split(
+                "\n"
+            ),
+            run.git_timeout,
+        )
+        raw += [email for email in configured if email in root_authors]
+    return _canonical_emails(run.top, raw, run.git_timeout)
 
 
 def _recent_activity(
@@ -680,7 +784,7 @@ def _recent_activity(
     read, i.e. the window holds at most ``cap`` commits and git answered in
     time. Merges count: merging is activity too.
     """
-    if run.out_of_time():
+    if run.out_of_time() or run.root_pathspec is None:
         return {}, False
     out = _git_out(
         run.top,
@@ -690,6 +794,7 @@ def _recent_activity(
             f"-n{cap + 1}",
             "--format=%at%x09%aE",
             "HEAD",
+            *run.root_pathspec,
         ],
         run.git_timeout,
     )
@@ -714,7 +819,7 @@ def _module_entry(
     max_files: int,
     max_owners: int,
 ) -> dict[str, Any]:
-    members = run.module_files(module)
+    members = [rel for rel in run.module_files(module) if run.below_root(rel)]
     ordered = [f["path"] for f in files if f["path"] in members]
     ordered += sorted(p for p in members if p not in ordered)
     line_counts: Counter[str] = Counter()
@@ -770,7 +875,10 @@ def analyze_ownership(
     used for the graph-backed health signals (complex hotspots, possibly unused
     functions). ``exclude_authors`` lists the people who wrote the change; when
     it is ``None`` they are detected from ``base..HEAD`` and ``git config
-    user.email``. Paths in the result are relative to the git top level.
+    user.email``. Paths in the result are relative to the git top level, and
+    only paths below ``repo_root`` are reported: changed files, hotspots,
+    coupling partners and module files outside it, or that are symlinks, are
+    left out.
 
     Limits: at most ``max_files`` changed files and ``max_modules`` modules
     (``max_module_files`` files each) are blamed, files above
@@ -798,6 +906,7 @@ def analyze_ownership(
     stale_cutoff = now - stale_days * _DAY
     run = _OwnershipRun(
         top,
+        root,
         max_blame_bytes=max_blame_bytes,
         max_commits=max_commits,
         git_timeout=git_timeout,
@@ -810,19 +919,7 @@ def analyze_ownership(
     targets = changed[:max_files]
 
     # One bounded history read feeds churn, coupling, hotspots and activity.
-    log_out = _git_out(
-        top,
-        [
-            "log",
-            f"-n{max_commits}",
-            "--no-merges",
-            "--numstat",
-            f"--format={_COMMIT_MARKER}%H%x09%at%x09%aE",
-            "HEAD",
-        ],
-        git_timeout,
-    )
-    commits = _parse_numstat_log(log_out or "")
+    commits = _parse_numstat_log(run.history_log())
     file_commits: Counter[str] = Counter()
     churn: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     file_authors: dict[str, set[str]] = defaultdict(set)
@@ -902,15 +999,20 @@ def analyze_ownership(
         per_file=5,
     )
 
-    change_authors = _change_authors(top, base, exclude_authors, git_timeout)
-    excluded = set(change_authors)
-
     recent, activity_complete = _recent_activity(
         run, stale_cutoff, max_activity_commits
     )
     for email, when in author_last.items():
         if when >= stale_cutoff:
             recent[email] = max(recent.get(email, 0), when)
+
+    root_authors = (
+        set(author_last)
+        | set(recent)
+        | {owner["email"] for entry in files + modules for owner in entry["owners"]}
+    )
+    change_authors = _change_authors(run, base, exclude_authors, root_authors)
+    excluded = set(change_authors)
 
     def activity(email: str) -> bool | None:
         if email in recent:
