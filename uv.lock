@@ -1198,7 +1198,7 @@ requires-dist = [
     { name = "fastretrieval", specifier = ">=1.17.0,<2" },
     { name = "httpx" },
     { name = "mcp", specifier = ">=2.3.0,<3" },
-    { name = "n24q02m-hull", specifier = ">=0.13.0b2,<0.14" },
+    { name = "n24q02m-hull", specifier = ">=0.13.0,<0.14" },
     { name = "networkx", marker = "python_full_version < '3.12'", specifier = ">=3.4,<4" },
     { name = "networkx", marker = "python_full_version >= '3.12'", specifier = ">=3.7,<4" },
     { name = "protobuf", specifier = ">=7.36.2" },
@@ -1223,7 +1223,7 @@ dev = [
 
 [[package]]
 name = "n24q02m-hull"
-version = "0.13.0b2"
+version = "0.13.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
@@ -1235,9 +1235,9 @@ dependencies = [
     { name = "starlette" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/5f/42/e456597dde3319f51fb8185c3e6ae0384d8d52703252143f56cc322bd893/n24q02m_hull-0.13.0b2.tar.gz", hash = "sha256:0c2aaaa1a2fa5d8eceebaa770bd2d84ed62ebc326c6c5735d0e1491d05d9df57", size = 1081828, upload-time = "2026-11-29T03:10:08.965Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/46/33/830d1b0a401a7340a00cec9097d050754289646a1ff06e5a3ef512f6b406/n24q02m_hull-0.13.0.tar.gz", hash = "sha256:33944221c3b33e802a8dd99e25a7cbe444fc37d503c86d1b7d7147f15ef0332e", size = 1092031, upload-time = "2026-12-01T23:31:46.643Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ac/c4/3b0d79173cbfe3adebe5db68b70716e310f42a62f4c5c2ab1a112db8f742/n24q02m_hull-0.13.0b2-py3-none-any.whl", hash = "sha256:7367e712412e719f57e5caca9a2b3583bc35067f450beea27a3d8a328b33da15", size = 250612, upload-time = "2026-11-29T03:10:07.589Z" },
+    { url = "https://files.pythonhosted.org/packages/b0/93/5abf5f02e1e3587f88fac98b4d5c07e97b699e3329f40afc276c41e84832/n24q02m_hull-0.13.0-py3-none-any.whl", hash = "sha256:f7821c229bd01485a34e88609b4d6b91e82b24f560157ce76324579805ac166d", size = 255923, upload-time = "2026-12-01T23:31:45.379Z" },
 ]
 
 [[package]]
