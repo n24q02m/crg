@@ -2,6 +2,51 @@
 
 <!-- version list -->
 
+## v3.37.0-beta.3 (2026-12-01)
+
+### Bug Fixes
+
+- Enforce per-user allowed roots and scope review ownership to repo root
+  ([`fa8466d`](https://github.com/n24q02m/crg/commit/fa8466d6c474104cfcfb0e43caab8de15514e3fd))
+
+- Keep Renovate off the Python support floor ([#1327](https://github.com/n24q02m/crg/pull/1327),
+  [`3a75339`](https://github.com/n24q02m/crg/commit/3a7533971a93b57cceaf45c1720d669620dd2ae5))
+
+- Keep security scan results and suppressions per tenant
+  ([#1329](https://github.com/n24q02m/crg/pull/1329),
+  [`853eddd`](https://github.com/n24q02m/crg/commit/853eddd615084f830a01a47c270c151e192a448b))
+
+- Keep the spot-check result per tenant ([#1331](https://github.com/n24q02m/crg/pull/1331),
+  [`ec488a8`](https://github.com/n24q02m/crg/commit/ec488a8a4ac02c3ff76c99d6ae61643b7828a23f))
+
+- Let the publish_existing_tag recovery dispatch reach the publish jobs
+  ([#1328](https://github.com/n24q02m/crg/pull/1328),
+  [`1748d27`](https://github.com/n24q02m/crg/commit/1748d279bdc808c1b177c18c5ab0502ca6349e02))
+
+- Name the real crg state dirs in two skills ([#1330](https://github.com/n24q02m/crg/pull/1330),
+  [`fb3ee86`](https://github.com/n24q02m/crg/commit/fb3ee860c5d9dbfb9406d24f5613d07ca9d3ae61))
+
+- Name the real graph dir in the onboard-repo skill
+  ([#1330](https://github.com/n24q02m/crg/pull/1330),
+  [`fb3ee86`](https://github.com/n24q02m/crg/commit/fb3ee860c5d9dbfb9406d24f5613d07ca9d3ae61))
+
+- Point the security-sweep skill at the real suppressions file
+  ([#1330](https://github.com/n24q02m/crg/pull/1330),
+  [`fb3ee86`](https://github.com/n24q02m/crg/commit/fb3ee860c5d9dbfb9406d24f5613d07ca9d3ae61))
+
+- Run background tasks on the caller's graph and fail closed when no caller is bound
+  ([`f0a3dea`](https://github.com/n24q02m/crg/commit/f0a3dea008ceb63139c4c40674a02ba9508b3f93))
+
+- **deps**: Lock file maintenance ([#1334](https://github.com/n24q02m/crg/pull/1334),
+  [`1f5f91f`](https://github.com/n24q02m/crg/commit/1f5f91f2f10797b6ed8b53b52d010da18110b2ec))
+
+- **deps**: Update minor dependencies ([#1322](https://github.com/n24q02m/crg/pull/1322),
+  [`0466626`](https://github.com/n24q02m/crg/commit/0466626244d212d7116bfb0f8378633fe71b3fa2))
+
+- **deps**: Update patch dependencies ([#1332](https://github.com/n24q02m/crg/pull/1332),
+  [`32c71e6`](https://github.com/n24q02m/crg/commit/32c71e69159e40559e61a63f645ad4962f7e170a))
+
+
 ## v3.37.0-beta.2 (2026-11-28)
 
 ### Bug Fixes
