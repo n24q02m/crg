@@ -7,6 +7,9 @@ Covers:
   mode ``multi`` (namespace is the data root) and stays ``None`` for
   shared-namespace modes (no-auth / token) and unauthenticated contexts
 - Path-safety: a hostile namespace cannot escape the ``subs/`` root
+- Fail closed: an identity lookup that raises propagates to the caller
+  instead of resolving to the shared repo-local graph, including through
+  handlers that answer a store error with an empty "no graph" reply
 
 These tests do not boot the full HTTP server; they exercise the identity
 plumbing directly. Real HTTP wiring is covered by the hull HTTP app tests
@@ -19,6 +22,8 @@ import asyncio
 
 import pytest
 
+from crg import server as crg_server
+from crg import tools as crg_tools
 from crg.credential_state import (
     _current_sub,
     get_current_sub,
@@ -109,3 +114,76 @@ def test_hostile_namespace_rejected(monkeypatch, tmp_path):
         get_current_sub()
     with pytest.raises(ValueError):
         db_path_for_sub("nested/path")
+
+
+def test_empty_multi_namespace_rejected(monkeypatch):
+    """A multi-mode caller without a namespace is an error, not the shared db."""
+    _bind_hull_identity(monkeypatch, mode="multi", namespace="")
+    with pytest.raises(ValueError):
+        get_current_sub()
+
+
+def test_identity_lookup_failure_propagates(monkeypatch):
+    """A failing identity lookup is an error, never the shared namespace."""
+    import hull_core.auth.context as hull_ctx
+
+    def broken() -> hull_ctx.AuthContext:
+        raise RuntimeError("identity store unavailable")
+
+    monkeypatch.setattr(hull_ctx, "current_user", broken)
+    with pytest.raises(RuntimeError, match="identity store unavailable"):
+        get_current_sub()
+
+
+def _unbind_hull_identity(monkeypatch) -> type[RuntimeError]:
+    """Make hull's identity lookup raise as it does for an unbound caller."""
+    import hull_core.auth.context as hull_ctx
+
+    error = hull_ctx.IdentityNotBoundError
+
+    def unbound() -> hull_ctx.AuthContext:
+        raise error("no caller bound")
+
+    monkeypatch.setattr(hull_ctx, "current_user", unbound)
+    return error
+
+
+def test_unbound_identity_propagates_and_creates_nothing(monkeypatch, tmp_path):
+    """An unbound caller cannot fall through to ``<repo>/.crg/graph.db``."""
+    from crg.incremental import get_db_path
+
+    error = _unbind_hull_identity(monkeypatch)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    with pytest.raises(error):
+        get_current_sub()
+    with pytest.raises(error):
+        get_db_path(repo)
+    assert not (repo / ".crg").exists()
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(crg_server._config_status, id="config-status"),
+        pytest.param(crg_server._config_cache_clear, id="config-cache-clear"),
+        pytest.param(
+            lambda root: crg_tools.get_docs_section("usage", repo_root=root),
+            id="help-docs-section",
+        ),
+    ],
+)
+def test_unbound_identity_is_not_reported_as_a_missing_graph(
+    monkeypatch, tmp_path, call
+):
+    """Handlers that treat a store error as "no graph yet" still fail closed.
+
+    hull's identity error is a ``RuntimeError``; a ``RuntimeError`` handler
+    that swallowed it would answer an unbound caller with a normal reply.
+    """
+    error = _unbind_hull_identity(monkeypatch)
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    with pytest.raises(error):
+        call(str(repo))
+    assert not (repo / ".crg").exists()

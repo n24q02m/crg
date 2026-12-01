@@ -154,6 +154,9 @@ def get_current_sub() -> str | None:
 
     ``None`` means shared-namespace context (stdio, CLI, no-auth/token HTTP):
     callers use the repo-local ``graph.db``.
+
+    Raises whatever the identity lookup raises, notably
+    hull's ``IdentityNotBoundError`` for a caller hull cannot name.
     """
     sub = _current_sub.get()
     if sub is not None:
@@ -161,14 +164,16 @@ def get_current_sub() -> str | None:
 
     from hull_core.auth.context import current_user
 
-    try:
-        ctx = current_user()
-    except Exception:  # pragma: no cover - hull always present post de-host
-        return None
-    if ctx.mode == "multi" and ctx.namespace:
+    # No handler here: a lookup that cannot name the caller raises (hull's
+    # IdentityNotBoundError while an authenticated listener serves), and that
+    # must fail the call. Returning None would put the caller on the shared
+    # repo-local graph.
+    ctx = current_user()
+    if ctx.mode == "multi":
         sub = ctx.namespace
         # Reuse the path-safety validation so a hostile users.toml namespace
-        # cannot escape the subs/ root.
+        # cannot escape the subs/ root, and an empty one is an error rather
+        # than the shared graph.
         _sub_data_dir(sub)
         return sub
     return None
