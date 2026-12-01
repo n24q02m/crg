@@ -189,9 +189,8 @@ list. `allowed_roots` bounds what a user's tools read: the `repo_root` (the
 explicit argument, else the server's default root, else the server's working
 directory), every extra root of a federated build, and every source file a
 tool opens must resolve inside one of the listed directories, with symlinks
-resolved first. Anything else is refused with a permission error before crg
-checks whether the path exists. An empty or missing `allowed_roots` grants
-nothing, so that user cannot analyze any repo. List paths as the server
+resolved first. Anything else is refused with a permission error. An empty or
+missing `allowed_roots` grants nothing, so that user cannot analyze any repo. List paths as the server
 process sees them; in docker, mount the repos into the container and list
 the container paths. stdio, the CLI, and the `no-auth` / `token` modes have
 no per-user roots and are not restricted.

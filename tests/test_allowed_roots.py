@@ -514,3 +514,43 @@ def test_review_ownership_skips_a_committed_symlink_in_a_module(
     assert module["path"] == "pkg"
     assert (module["files_total"], module["files_analyzed"]) == (2, 2)
     assert "blob.bin" not in json.dumps(ownership)
+
+
+def test_review_ownership_scopes_change_authors_and_activity_to_root(
+    subdir_root, tmp_path: Path, monkeypatch
+) -> None:
+    global_cfg = tmp_path / "global.gitconfig"
+    global_cfg.write_text("[user]\n\temail = host-only@example.invalid\n", "utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(global_cfg))
+
+    top = subdir_root.parent
+    _git(top, "config", "user.email", "parent-cfg@example.invalid")
+    outside_file = top / "other" / "hot.py"
+    with outside_file.open("a", encoding="utf-8") as fh:
+        fh.write("k = 4\n")
+    subprocess.run(
+        ["git", "-C", str(top), "add", "-A"],
+        check=True,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(top), "commit", "-q", "-m", "feat: outside commit"],
+        check=True,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        env={
+            **os.environ,
+            "GIT_AUTHOR_NAME": "Outsider",
+            "GIT_AUTHOR_EMAIL": "outsider@example.invalid",
+            "GIT_COMMITTER_NAME": "Outsider",
+            "GIT_COMMITTER_EMAIL": "outsider@example.invalid",
+        },
+    )
+    _bind(monkeypatch, "multi", (subdir_root,))
+    ownership = _ownership(subdir_root, ["inside.py"])
+    assert ownership["change_authors"] == []
+    report = json.dumps(ownership)
+    assert "outsider@example.invalid" not in report
+    assert "parent-cfg@example.invalid" not in report
+    assert "host-only@example.invalid" not in report

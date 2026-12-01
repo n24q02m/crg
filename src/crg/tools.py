@@ -316,8 +316,7 @@ def _validate_repo_root(path: Path) -> Path:
     Ensures the path is an existing directory that contains a ``.git``
     or ``.crg`` directory, preventing arbitrary file-system
     traversal via the ``repo_root`` parameter. A ``multi`` mode caller is
-    checked against its ``allowed_roots`` first, so a refusal does not
-    reveal whether a path outside them exists.
+    checked against its ``allowed_roots`` before the directory check.
     """
     ensure_caller_may_access(path)
     resolved = path.resolve()

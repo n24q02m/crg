@@ -385,6 +385,22 @@ def _owner_rows(
     return rows
 
 
+def _root_pathspec(top: Path, root: Path) -> list[str] | None:
+    """Return git pathspec args scoping history to ``root`` within ``top``.
+
+    Returns ``[]`` when ``root`` is the git top-level, ``["--", rel]`` when
+    ``root`` is a subdirectory of ``top``, or ``None`` when ``root`` does not
+    lie inside ``top``.
+    """
+    if root == top:
+        return []
+    try:
+        rel = root.relative_to(top).as_posix()
+    except ValueError:
+        return None
+    return ["--", rel]
+
+
 class _OwnershipRun:
     """Git access, caches and the time budget for one ``analyze_ownership`` call."""
 
@@ -400,6 +416,7 @@ class _OwnershipRun:
     ) -> None:
         self.top = top
         self.root = root
+        self.root_pathspec = _root_pathspec(top, root)
         self.max_blame_bytes = max_blame_bytes
         self.max_commits = max_commits
         self.git_timeout = git_timeout
@@ -483,6 +500,27 @@ class _OwnershipRun:
         )
         value = (out or "").strip()
         return int(value) if value.isdigit() else None
+
+    def history_log(self) -> str:
+        """Bounded non-merge numstat log scoped to ``self.root``."""
+        if self.root_pathspec is None:
+            return ""
+        return (
+            _git_out(
+                self.top,
+                [
+                    "log",
+                    f"-n{self.max_commits}",
+                    "--no-merges",
+                    "--numstat",
+                    f"--format={_COMMIT_MARKER}%H%x09%at%x09%aE",
+                    "HEAD",
+                    *self.root_pathspec,
+                ],
+                self.git_timeout,
+            )
+            or ""
+        )
 
 
 def _resolve_below(root: Path, path: Path) -> Path | None:
@@ -695,21 +733,46 @@ def _possibly_unused(
 
 
 def _change_authors(
-    top: Path,
+    run: _OwnershipRun,
     base: str | None,
     exclude_authors: Iterable[str] | None,
-    timeout: float,
+    root_authors: set[str],
 ) -> list[str]:
     if exclude_authors is not None:
-        return _canonical_emails(top, exclude_authors, timeout)
+        return _canonical_emails(run.top, exclude_authors, run.git_timeout)
+    if run.root_pathspec is None:
+        return []
     raw: list[str] = []
     if base:
         log = _git_out(
-            top, ["log", "--no-merges", "--format=%aE", f"{base}..HEAD"], timeout
+            run.top,
+            [
+                "log",
+                "--no-merges",
+                "--format=%aE",
+                f"{base}..HEAD",
+                *run.root_pathspec,
+            ],
+            run.git_timeout,
         )
         raw += (log or "").split("\n")
-    raw += (_git_out(top, ["config", "user.email"], timeout) or "").split("\n")
-    return _canonical_emails(top, raw, timeout)
+    local_email = (
+        _git_out(run.top, ["config", "--local", "user.email"], run.git_timeout)
+        if not run.root_pathspec
+        else None
+    )
+    if local_email and local_email.strip():
+        raw += local_email.split("\n")
+    else:
+        configured = _canonical_emails(
+            run.top,
+            (_git_out(run.top, ["config", "user.email"], run.git_timeout) or "").split(
+                "\n"
+            ),
+            run.git_timeout,
+        )
+        raw += [email for email in configured if email in root_authors]
+    return _canonical_emails(run.top, raw, run.git_timeout)
 
 
 def _recent_activity(
@@ -721,7 +784,7 @@ def _recent_activity(
     read, i.e. the window holds at most ``cap`` commits and git answered in
     time. Merges count: merging is activity too.
     """
-    if run.out_of_time():
+    if run.out_of_time() or run.root_pathspec is None:
         return {}, False
     out = _git_out(
         run.top,
@@ -731,6 +794,7 @@ def _recent_activity(
             f"-n{cap + 1}",
             "--format=%at%x09%aE",
             "HEAD",
+            *run.root_pathspec,
         ],
         run.git_timeout,
     )
@@ -855,19 +919,7 @@ def analyze_ownership(
     targets = changed[:max_files]
 
     # One bounded history read feeds churn, coupling, hotspots and activity.
-    log_out = _git_out(
-        top,
-        [
-            "log",
-            f"-n{max_commits}",
-            "--no-merges",
-            "--numstat",
-            f"--format={_COMMIT_MARKER}%H%x09%at%x09%aE",
-            "HEAD",
-        ],
-        git_timeout,
-    )
-    commits = _parse_numstat_log(log_out or "")
+    commits = _parse_numstat_log(run.history_log())
     file_commits: Counter[str] = Counter()
     churn: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     file_authors: dict[str, set[str]] = defaultdict(set)
@@ -947,15 +999,20 @@ def analyze_ownership(
         per_file=5,
     )
 
-    change_authors = _change_authors(top, base, exclude_authors, git_timeout)
-    excluded = set(change_authors)
-
     recent, activity_complete = _recent_activity(
         run, stale_cutoff, max_activity_commits
     )
     for email, when in author_last.items():
         if when >= stale_cutoff:
             recent[email] = max(recent.get(email, 0), when)
+
+    root_authors = (
+        set(author_last)
+        | set(recent)
+        | {owner["email"] for entry in files + modules for owner in entry["owners"]}
+    )
+    change_authors = _change_authors(run, base, exclude_authors, root_authors)
+    excluded = set(change_authors)
 
     def activity(email: str) -> bool | None:
         if email in recent:
