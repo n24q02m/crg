@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v3.37.0 (2026-12-01)
+
+### Bug Fixes
+
+- Pin stable n24q02m-hull 0.13.0 before W12 stable release
+  ([#1337](https://github.com/n24q02m/crg/pull/1337),
+  [`c857329`](https://github.com/n24q02m/crg/commit/c8573291743d647e73f3fb40a5d447d1c80f4641))
+
+
 ## v3.37.0-beta.3 (2026-12-01)
 
 ### Bug Fixes
