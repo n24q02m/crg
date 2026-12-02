@@ -25,9 +25,7 @@ env:
 # Release lane: dispatch-only (release_type=beta|stable); push never releases.
   RELEASE_TYPE: ${{ inputs.release_type }}
 
-permissions:
-  contents: write
-  id-token: write
+permissions: {}
 
 # A release must finish once started: cancelling it between the version tag and the
 # registry upload strands a tag with no artifact, so the group serializes dispatches.
@@ -42,6 +40,8 @@ jobs:
     name: Semantic Release
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     outputs:
       released: ${{ steps.release.outputs.released || steps.forced.outputs.released }}
       tag: ${{ steps.release.outputs.tag || steps.forced.outputs.tag }}
@@ -54,6 +54,7 @@ jobs:
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
+          disable-telemetry: true
 
       - name: Generate GitHub App Token
         id: app-token
@@ -71,7 +72,7 @@ jobs:
       # learn the version it WOULD publish, so the PyPI-collision guard below can fire
       # BEFORE the real run creates a git tag or GitHub Release. Same action + SHA and
       # same prerelease inputs as the real step, run against the same untouched checkout.
-      - uses: n24q02m/better-semantic-release@f8b291132035115000d3905358f843fb801d35e9 # v1.13.3
+      - uses: n24q02m/better-semantic-release@94a148d7ec3a20b957f228eaf53c186d61e3c4a3 # v1.16.0
         id: dryrun
         if: inputs.publish_existing_tag == ''
         with:
@@ -141,7 +142,7 @@ jobs:
       # Tag only. GitHub refuses new assets on an immutable release once it is
       # published, so the release is created below as a draft, release-lock uploads
       # into the draft and finalize-release publishes it after the last asset.
-      - uses: n24q02m/better-semantic-release@f8b291132035115000d3905358f843fb801d35e9 # v1.13.3
+      - uses: n24q02m/better-semantic-release@94a148d7ec3a20b957f228eaf53c186d61e3c4a3 # v1.16.0
         id: release
         if: inputs.publish_existing_tag == ''
         with:
@@ -230,6 +231,7 @@ jobs:
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: block
+          disable-telemetry: true
           allowed-endpoints: >
             github.com:443
             api.github.com:443
@@ -242,14 +244,22 @@ jobs:
             pypi.org:443
             files.pythonhosted.org:443
             upload.pypi.org:443
+            firewall-api.socket.dev:443
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.release.outputs.tag }}
+          persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - run: uv build
+        with:
+          enable-cache: false
+      - name: Set up Socket Firewall
+        uses: SocketDev/action@ba6de6cc0565af1f42295590380973573297e31f # v1.3.2
+        with:
+          mode: firewall
+      - run: sfw uv build
       - name: Publish to PyPI
-        run: uv publish
+        run: uv publish --check-url https://pypi.org/simple/
 
   # ============================================================================
   # One-time legacy final-note: publish the LAST better-code-review-graph release
@@ -285,14 +295,22 @@ jobs:
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
+          disable-telemetry: true
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.publish_existing_tag || needs.release.outputs.tag }}
+          persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      - name: Set up Socket Firewall
+        uses: SocketDev/action@ba6de6cc0565af1f42295590380973573297e31f # v1.3.2
+        with:
+          mode: firewall
 
       - name: Build the legacy stub
-        run: uv build --out-dir dist-legacy legacy/better-code-review-graph
+        run: sfw uv build --out-dir dist-legacy legacy/better-code-review-graph
 
       # A PyPI version number can never be reused, so prove the artifact is the
       # intended stub before uploading: legacy name, bumped version, inactive
@@ -336,7 +354,7 @@ jobs:
           EOF
 
       - name: Publish the final better-code-review-graph stub to PyPI
-        run: uv publish dist-legacy/*
+        run: uv publish --check-url https://pypi.org/simple/ dist-legacy/*
 
   # =================== Hash-pinned lock (GitHub Release asset) ===================
   # The Homebrew formula and Scoop manifest install the runtime tree from this file
@@ -356,17 +374,25 @@ jobs:
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
+          disable-telemetry: true
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.release.outputs.tag }}
+          persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      - name: Set up Socket Firewall
+        uses: SocketDev/action@ba6de6cc0565af1f42295590380973573297e31f # v1.3.2
+        with:
+          mode: firewall
       - name: Export the hash-pinned runtime lock
         run: uv export --frozen --no-dev --no-emit-project --no-header --format requirements-txt -o requirements.lock
       - name: Install from the lock with --require-hashes
         run: |
           uv venv --python 3.13 /tmp/lockcheck
-          uv pip install --python /tmp/lockcheck --require-hashes --no-deps -r requirements.lock
+          sfw uv pip install --python /tmp/lockcheck --require-hashes --no-deps -r requirements.lock
       - name: Upload and read back the release asset
         env:
           GH_TOKEN: ${{ github.token }}
@@ -398,6 +424,7 @@ jobs:
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
+          disable-telemetry: true
 
       - name: Generate GitHub App Token
         id: app-token
@@ -442,6 +469,7 @@ jobs:
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
+          disable-telemetry: true
 
       - name: Wait for PyPI to serve the release
         run: |
@@ -494,15 +522,20 @@ jobs:
     if: needs.release.outputs.released == 'true' && needs.release.outputs.is_prerelease != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
+          disable-telemetry: true
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.release.outputs.tag }}
+          persist-credentials: false
 
       - name: Update server.json version
         run: |
@@ -562,11 +595,13 @@ jobs:
     if: needs.release.outputs.released == 'true' && needs.release.outputs.is_prerelease != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions: {}
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
+          disable-telemetry: true
 
       - name: Generate GitHub App Token
         id: app-token
