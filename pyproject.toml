@@ -22,7 +22,7 @@ classifiers = [
 ]
 dependencies = [
     "mcp>=2.3.0,<3",
-    "fastmcp[tasks]>=4.2.4,<5",
+    "fastmcp[tasks]>=4.2.6,<5",
     "tree-sitter>=0.27.0,<1",
     "tree-sitter-language-pack>=1.25.2,<2",
     "networkx>=3.4,<4; python_version < '3.12'",
@@ -57,7 +57,7 @@ dev = [
     "pytest-timeout",
     "ruff==0.17.6",
     "syrupy",
-    "ty==0.0.107",
+    "ty==0.0.112",
 ]
 
 [tool.uv]
