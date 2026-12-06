@@ -501,25 +501,26 @@ class _OwnershipRun:
         value = (out or "").strip()
         return int(value) if value.isdigit() else None
 
-    def history_log(self) -> str:
-        """Bounded non-merge numstat log scoped to ``self.root``."""
+    def history_log(self) -> str | None:
+        """Bounded non-merge numstat log scoped to ``self.root``.
+
+        Returns ``None`` if git timed out or failed to execute so callers can
+        distinguish ``history_unavailable`` from a genuinely clean history.
+        """
         if self.root_pathspec is None:
             return ""
-        return (
-            _git_out(
-                self.top,
-                [
-                    "log",
-                    f"-n{self.max_commits}",
-                    "--no-merges",
-                    "--numstat",
-                    f"--format={_COMMIT_MARKER}%H%x09%at%x09%aE",
-                    "HEAD",
-                    *self.root_pathspec,
-                ],
-                self.git_timeout,
-            )
-            or ""
+        return _git_out(
+            self.top,
+            [
+                "log",
+                f"-n{self.max_commits}",
+                "--no-merges",
+                "--numstat",
+                f"--format={_COMMIT_MARKER}%H%x09%at%x09%aE",
+                "HEAD",
+                *self.root_pathspec,
+            ],
+            self.git_timeout,
         )
 
 
@@ -919,7 +920,9 @@ def analyze_ownership(
     targets = changed[:max_files]
 
     # One bounded history read feeds churn, coupling, hotspots and activity.
-    commits = _parse_numstat_log(run.history_log())
+    raw_history = run.history_log()
+    history_unavailable = raw_history is None
+    commits = _parse_numstat_log(raw_history or "")
     file_commits: Counter[str] = Counter()
     churn: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     file_authors: dict[str, set[str]] = defaultdict(set)
@@ -951,11 +954,15 @@ def analyze_ownership(
             "lines": 0,
             "owners": [],
             "bus_factor": 0,
-            "churn": {
-                "commits": file_commits.get(rel, 0),
-                "added": added,
-                "deleted": deleted,
-            },
+            "churn": (
+                None
+                if history_unavailable
+                else {
+                    "commits": file_commits.get(rel, 0),
+                    "added": added,
+                    "deleted": deleted,
+                }
+            ),
             "is_hotspot": rel in hot_set,
         }
         blamed = run.blame(rel)
@@ -1116,7 +1123,10 @@ def analyze_ownership(
             "complex_hotspots": complex_hot,
             "possibly_unused": unused,
         },
-        "history": {"commits_scanned": len(commits)},
+        "history": {
+            "commits_scanned": len(commits),
+            "history_unavailable": history_unavailable,
+        },
         "limits": {
             "max_files": max_files,
             "max_modules": max_modules,

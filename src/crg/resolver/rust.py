@@ -30,7 +30,11 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from ._types import TargetRepo  # re-exported for backwards compatibility
+from ._types import (  # re-exported for backwards compatibility
+    TargetRepo,
+    resolve_dir_within,
+    resolve_existing_file,
+)
 
 __all__ = [
     "RustResolver",
@@ -194,12 +198,12 @@ class RustResolver:
             # member glob string directly.
             replacement_abs = None
             for member_glob in self._workspace_members:
-                member_dir = (self._source_root / member_glob).resolve()
-                if not member_dir.is_dir():
+                member_dir = resolve_dir_within(self._source_root, member_glob)
+                if member_dir is None:
+                    continue
+                if resolve_existing_file(member_dir, "Cargo.toml") is None:
                     continue
                 member_cargo = member_dir / "Cargo.toml"
-                if not member_cargo.is_file():
-                    continue
                 try:
                     with member_cargo.open("rb") as f:
                         member_data = tomllib.load(f)
@@ -245,13 +249,12 @@ class RustResolver:
         Returns the qualified name on the first hit; ``None`` when no
         candidate file exists.
         """
-        src_dir = crate_root / "src"
-        if not src_dir.is_dir():
+        src_dir = resolve_dir_within(target_root, crate_root, "src")
+        if src_dir is None:
             return None
         if not parsed.module_path:
-            lib_rs = src_dir / "lib.rs"
-            if lib_rs.is_file():
-                rel = lib_rs.resolve().relative_to(target_root)
+            rel = resolve_existing_file(target_root, src_dir, "lib.rs")
+            if rel is not None:
                 return f"{repo_id}:{rel.as_posix()}::{parsed.symbol}"
             return None
         candidate_paths = [
@@ -261,7 +264,7 @@ class RustResolver:
             src_dir.joinpath(*parsed.module_path) / "mod.rs",
         ]
         for path in candidate_paths:
-            if path.is_file():
-                rel = path.resolve().relative_to(target_root)
+            rel = resolve_existing_file(target_root, path)
+            if rel is not None:
                 return f"{repo_id}:{rel.as_posix()}::{parsed.symbol}"
         return None

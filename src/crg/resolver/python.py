@@ -27,7 +27,10 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from ._types import TargetRepo  # re-exported for backwards compatibility
+from ._types import (  # re-exported for backwards compatibility
+    TargetRepo,
+    resolve_existing_file,
+)
 
 __all__ = [
     "PythonImport",
@@ -165,12 +168,14 @@ class PythonResolver:
         module_parts = parsed.module.split(".")
         symbol = parsed.name or module_parts[-1]
         for layout_root in (target_root / "src", target_root):
-            module_file = layout_root.joinpath(*module_parts).with_suffix(".py")
-            if module_file.is_file():
-                rel = module_file.relative_to(target_root)
+            rel = resolve_existing_file(
+                target_root, layout_root.joinpath(*module_parts).with_suffix(".py")
+            )
+            if rel is not None:
                 return f"{target.repo_id}:{rel.as_posix()}::{symbol}"
-            init_file = layout_root.joinpath(*module_parts) / "__init__.py"
-            if init_file.is_file():
-                rel = init_file.relative_to(target_root)
+            rel = resolve_existing_file(
+                target_root, layout_root.joinpath(*module_parts) / "__init__.py"
+            )
+            if rel is not None:
                 return f"{target.repo_id}:{rel.as_posix()}::{symbol}"
         return None

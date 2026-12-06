@@ -315,7 +315,17 @@ def import_scip_index(
     for doc in docs:
         if not doc.relative_path:
             continue
-        abs_fp = str((base_root / Path(*doc.relative_path.split("/"))).resolve())
+        raw_rel = Path(*doc.relative_path.split("/"))
+        if raw_rel.is_absolute():
+            raise ValueError(
+                f"SCIP document path escapes repository root: {doc.relative_path}"
+            )
+        resolved_fp = (base_root / raw_rel).resolve()
+        if not resolved_fp.is_relative_to(base_root):
+            raise ValueError(
+                f"SCIP document path escapes repository root: {doc.relative_path}"
+            )
+        abs_fp = str(resolved_fp)
         doc_rel_to_file[doc.relative_path] = abs_fp
         lang = doc.language.lower() if doc.language else ""
         file_node = NodeInfo(

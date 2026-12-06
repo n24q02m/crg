@@ -16,7 +16,7 @@ import hashlib
 import json
 import logging
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -838,7 +838,19 @@ _QUERY_PATTERNS = {
 # in ``multi`` mode) and the repo root, since one namespace graph can index
 # several repos. Keying by repo root alone would hand one namespace's last
 # result, and the snippets read at its edges, to another.
-_LAST_CALLERS_RESULT: dict[tuple[str, str], dict[str, Any]] = {}
+_MAX_LAST_CALLERS_ENTRIES = 64
+_LAST_CALLERS_RESULT: OrderedDict[tuple[str, str], dict[str, Any]] = OrderedDict()
+
+
+def _cache_last_callers_result(
+    db_path: Path, root: Path, payload: dict[str, Any]
+) -> None:
+    """Store bounded LRU entry in ``_LAST_CALLERS_RESULT``."""
+    key = _last_result_key(db_path, root)
+    _LAST_CALLERS_RESULT[key] = payload
+    _LAST_CALLERS_RESULT.move_to_end(key)
+    while len(_LAST_CALLERS_RESULT) > _MAX_LAST_CALLERS_ENTRIES:
+        _LAST_CALLERS_RESULT.popitem(last=False)
 
 
 def _last_result_key(db_path: Path, root: Path) -> tuple[str, str]:
@@ -916,6 +928,15 @@ def _resolve_search_candidates(
         non_call_kinds = [c for c in candidates if c.kind not in ("Function", "File")]
         if len(functions) == 1 and len(files) >= 1 and not non_call_kinds:
             candidates = [functions[0]]
+
+    if (
+        len(candidates) > 1
+        and pattern in ("callers_of", "callees_of", "tests_for")
+        and "::" not in original_target
+    ):
+        exact = [c for c in candidates if c.name.lower() == original_target.lower()]
+        if len(exact) == 1:
+            candidates = exact
 
     if len(candidates) == 1:
         node = candidates[0]
@@ -1439,12 +1460,16 @@ def _add_query_response_decorations(
         "inheritors_of",
         "importers_of",
     ):
-        _LAST_CALLERS_RESULT[_last_result_key(store.db_path, root)] = {
-            "pattern": pattern,
-            "target": target,
-            "edges": list(edges_out),
-            "results": list(results),
-        }
+        _cache_last_callers_result(
+            store.db_path,
+            root,
+            {
+                "pattern": pattern,
+                "target": target,
+                "edges": list(edges_out),
+                "results": list(results),
+            },
+        )
 
 
 def _filter_results_by_repo(
@@ -3233,6 +3258,21 @@ def embed_graph(repo_root: str | None = None) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+def _resolve_repo_path(root: Path, raw_path: str) -> Path | None:
+    """Resolve ``raw_path`` against ``root`` (when relative) and verify containment."""
+    try:
+        root_resolved = root.resolve()
+        candidate = Path(raw_path)
+        if not candidate.is_absolute():
+            candidate = root_resolved / candidate
+        resolved = candidate.resolve()
+        if not resolved.is_relative_to(root_resolved):
+            return None
+        return resolved
+    except (OSError, ValueError, RuntimeError):
+        return None
+
+
 def export_graph_dispatch(
     repo_root: str | None = None,
     format: str = "graphml",
@@ -3260,35 +3300,38 @@ def export_graph_dispatch(
 
     store, root = _get_store(repo_root)
     try:
-        payload = export_graph(store, format=format, root=root)
-    except ValueError as e:
-        return {"status": "error", "error": str(e)}
+        try:
+            payload = export_graph(store, format=format, root=root)
+        except ValueError as e:
+            return {"status": "error", "error": str(e)}
 
-    fmt = format.lower()
-    byte_count = len(payload.encode("utf-8"))
+        fmt = format.lower()
+        byte_count = len(payload.encode("utf-8"))
 
-    if output_path:
-        out_p = Path(output_path).resolve()
-        if not out_p.is_relative_to(root.resolve()):
+        if output_path:
+            out_p = _resolve_repo_path(root, output_path)
+            if out_p is None:
+                return {
+                    "status": "error",
+                    "error": f"Output path {output_path} must be relative to repo root {root}",
+                }
+            out_p.write_text(payload, encoding="utf-8")
             return {
-                "status": "error",
-                "error": f"Output path {output_path} must be relative to repo root {root}",
+                "status": "ok",
+                "format": fmt,
+                "output_path": output_path,
+                "bytes": byte_count,
+                "summary": f"Exported graph to {output_path} ({byte_count:,} bytes, {fmt}).",
             }
-        out_p.write_text(payload, encoding="utf-8")
+
         return {
             "status": "ok",
             "format": fmt,
-            "output_path": output_path,
             "bytes": byte_count,
-            "summary": f"Exported graph to {output_path} ({byte_count:,} bytes, {fmt}).",
+            "payload": payload,
         }
-
-    return {
-        "status": "ok",
-        "format": fmt,
-        "bytes": byte_count,
-        "payload": payload,
-    }
+    finally:
+        store.close()
 
 
 def import_graph_dispatch(
@@ -3323,8 +3366,8 @@ def import_graph_dispatch(
 
     store, root = _get_store(repo_root)
     try:
-        in_p = Path(import_path).resolve()
-        if not in_p.is_relative_to(root.resolve()):
+        in_p = _resolve_repo_path(root, import_path)
+        if in_p is None:
             return {
                 "status": "error",
                 "error": f"Import path {import_path} must be relative to repo root {root}",
@@ -3375,8 +3418,8 @@ def import_scip_dispatch(
 
     store, root = _get_store(repo_root)
     try:
-        in_p = Path(import_path).resolve()
-        if not in_p.is_relative_to(root.resolve()):
+        in_p = _resolve_repo_path(root, import_path)
+        if in_p is None:
             return {
                 "status": "error",
                 "error": f"SCIP path {import_path} must be relative to repo root {root}",
@@ -3476,9 +3519,12 @@ def get_docs_section(section_name: str, repo_root: str | None = None) -> dict[st
         search_roots.append(Path(repo_root))
 
     try:
-        _, root = _get_store(repo_root)
-        if root not in search_roots:
-            search_roots.append(root)
+        store, root = _get_store(repo_root)
+        try:
+            if root not in search_roots:
+                search_roots.append(root)
+        finally:
+            store.close()
     except IdentityNotBoundError:
         # A RuntimeError, but an unnamed caller must not be served.
         raise

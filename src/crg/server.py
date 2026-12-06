@@ -827,12 +827,13 @@ async def config(
 
 def _config_status(repo_root: str | None) -> dict[str, Any]:
     """Return server status."""
-    from hull_core.auth.context import IdentityNotBoundError
+    from hull_core.auth.context import IdentityNotBoundError, current_user
 
     from .tools import _get_store
 
     version = _pkg_version
     embedding = describe_backend_selection()
+    is_multi = current_user().mode == "multi"
 
     try:
         store, root = _get_store(repo_root)
@@ -853,7 +854,7 @@ def _config_status(repo_root: str | None) -> dict[str, Any]:
             return {
                 "status": "ok",
                 "version": version,
-                "graph_path": str(db_path),
+                "graph_path": None if is_multi else str(db_path),
                 "embedding_backend": embedding["backend"],
                 "embedding_model": embedding["model"],
                 "embedding_dimensions": embedding["dimensions"],
@@ -1001,9 +1002,12 @@ def help(topic: str = "graph") -> str:
         return doc_file.read_text()
     except (FileNotFoundError, ModuleNotFoundError):
         if topic in ("graph", "query"):
-            result = get_docs_section(
-                section_name="commands", repo_root=_default_repo_root
-            )
+            try:
+                result = get_docs_section(
+                    section_name="commands", repo_root=_default_repo_root
+                )
+            except PermissionError:
+                result = {}
             if result.get("status") == "ok":
                 return result["content"]
         return _json(

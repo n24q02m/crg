@@ -193,4 +193,7 @@ def ensure_caller_may_access(path: Path) -> None:
 
     ctx = current_user()
     if ctx.mode == "multi":
-        ensure_path_allowed(ctx, path)
+        try:
+            ensure_path_allowed(ctx, path)
+        except PermissionError:
+            raise PermissionError("path is outside allowed roots") from None
