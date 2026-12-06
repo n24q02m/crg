@@ -32,7 +32,11 @@ from pathlib import Path
 
 import defusedxml.ElementTree as ET
 
-from ._types import TargetRepo  # re-exported for backwards compatibility
+from ._types import (  # re-exported for backwards compatibility
+    TargetRepo,
+    resolve_dir_within,
+    resolve_existing_file,
+)
 
 __all__ = [
     "JavaImport",
@@ -208,11 +212,14 @@ class JavaResolver:
                         break
             # Single-module project: walk target_root directly so flat
             # repos (no parent pom + no Gradle settings) still resolve.
-            module_dirs = (
-                [target_root / m for m in target_modules]
-                if target_modules
-                else [target_root]
-            )
+            module_dirs: list[Path] = []
+            if target_modules:
+                for m in target_modules:
+                    resolved_mod = resolve_dir_within(target_root, m)
+                    if resolved_mod is not None:
+                        module_dirs.append(resolved_mod)
+            else:
+                module_dirs = [target_root]
             for module_dir in module_dirs:
                 hit = self._walk_module(target.repo_id, target_root, module_dir, parsed)
                 if hit is not None:
@@ -243,12 +250,14 @@ class JavaResolver:
         """
         package_path = parsed.package.replace(".", "/")
         for layout in ("src/main/java", "src/main/kotlin", "src/test/java"):
-            file_path = module_dir / layout / package_path / f"{parsed.class_name}.java"
-            if file_path.is_file():
-                rel = file_path.resolve().relative_to(target_root)
-                return f"{repo_id}:{rel.as_posix()}::{parsed.class_name}"
-            kt_path = module_dir / layout / package_path / f"{parsed.class_name}.kt"
-            if kt_path.is_file():
-                rel = kt_path.resolve().relative_to(target_root)
-                return f"{repo_id}:{rel.as_posix()}::{parsed.class_name}"
+            for ext in (".java", ".kt"):
+                rel = resolve_existing_file(
+                    target_root,
+                    module_dir,
+                    layout,
+                    package_path,
+                    f"{parsed.class_name}{ext}",
+                )
+                if rel is not None:
+                    return f"{repo_id}:{rel.as_posix()}::{parsed.class_name}"
         return None

@@ -31,7 +31,10 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from ._types import TargetRepo
+from ._types import (  # re-exported for backwards compatibility
+    TargetRepo,
+    resolve_existing_file,
+)
 
 __all__ = [
     "FallbackResolver",
@@ -172,6 +175,9 @@ class FallbackResolver:
                 # target trees stay small enough for this to be fine.
                 for candidate in target_root.rglob(f"*{ext}"):
                     if candidate.as_posix().endswith(expected_suffix):
-                        rel = candidate.resolve().relative_to(target_root)
-                        return f"{target.repo_id}:{rel.as_posix()}::{candidate_symbol}"
+                        rel = resolve_existing_file(target_root, candidate)
+                        if rel is not None:
+                            return (
+                                f"{target.repo_id}:{rel.as_posix()}::{candidate_symbol}"
+                            )
         return None

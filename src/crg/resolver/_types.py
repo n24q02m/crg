@@ -20,3 +20,34 @@ class TargetRepo:
 
     repo_id: str
     root: Path
+
+
+def resolve_dir_within(root: Path, *parts: str | Path) -> Path | None:
+    """Return resolved directory inside ``root`` iff it stays within ``root`` and is a dir.
+
+    Containment (including symlink resolution) is verified before any directory
+    stat so callers never probe or walk directories outside ``root``.
+    """
+    try:
+        root_resolved = root.resolve()
+        candidate = root_resolved.joinpath(*parts).resolve()
+        candidate.relative_to(root_resolved)
+    except (OSError, ValueError, RuntimeError):
+        return None
+    return candidate if candidate.is_dir() else None
+
+
+def resolve_existing_file(root: Path, *parts: str | Path) -> Path | None:
+    """Return ``root``-relative Path iff ``root.joinpath(*parts)`` resolves inside
+    ``root`` and is an existing regular file.
+
+    Containment (including symlink resolution) is verified before ``is_file()``
+    so callers never leak 1-bit existence outside ``root``.
+    """
+    try:
+        root_resolved = root.resolve()
+        candidate = root_resolved.joinpath(*parts).resolve()
+        rel = candidate.relative_to(root_resolved)
+    except (OSError, ValueError, RuntimeError):
+        return None
+    return rel if candidate.is_file() else None

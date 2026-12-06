@@ -28,7 +28,11 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from ._types import TargetRepo  # re-exported for backwards compatibility
+from ._types import (  # re-exported for backwards compatibility
+    TargetRepo,
+    resolve_dir_within,
+    resolve_existing_file,
+)
 
 __all__ = [
     "GoImport",
@@ -223,12 +227,17 @@ class GoResolver:
                 rel = replacement_abs.relative_to(target_root)
             except ValueError:
                 continue
-            search_dir = target_root / rel / suffix if suffix else target_root / rel
-            if not search_dir.is_dir():
+            search_dir = (
+                resolve_dir_within(target_root, rel, suffix)
+                if suffix
+                else resolve_dir_within(target_root, rel)
+            )
+            if search_dir is None:
                 continue
             for go_file in sorted(search_dir.glob("*.go")):
                 if go_file.name.endswith("_test.go"):
                     continue
-                rel_file = go_file.relative_to(target_root)
-                return f"{target.repo_id}:{rel_file.as_posix()}::{symbol}"
+                rel_file = resolve_existing_file(target_root, go_file)
+                if rel_file is not None:
+                    return f"{target.repo_id}:{rel_file.as_posix()}::{symbol}"
         return None

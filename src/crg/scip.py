@@ -12,7 +12,7 @@ import json
 import os
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import TYPE_CHECKING, Any
 
 from .parser import EdgeInfo, NodeInfo
@@ -315,7 +315,23 @@ def import_scip_index(
     for doc in docs:
         if not doc.relative_path:
             continue
-        abs_fp = str((base_root / Path(*doc.relative_path.split("/"))).resolve())
+        raw_rel = Path(*doc.relative_path.split("/"))
+        # Check the declared path itself: splitting an absolute POSIX path on
+        # "/" would otherwise turn it into a repo-relative one.
+        if (
+            raw_rel.is_absolute()
+            or PurePosixPath(doc.relative_path).is_absolute()
+            or PureWindowsPath(doc.relative_path).is_absolute()
+        ):
+            raise ValueError(
+                f"SCIP document path escapes repository root: {doc.relative_path}"
+            )
+        resolved_fp = (base_root / raw_rel).resolve()
+        if not resolved_fp.is_relative_to(base_root):
+            raise ValueError(
+                f"SCIP document path escapes repository root: {doc.relative_path}"
+            )
+        abs_fp = str(resolved_fp)
         doc_rel_to_file[doc.relative_path] = abs_fp
         lang = doc.language.lower() if doc.language else ""
         file_node = NodeInfo(

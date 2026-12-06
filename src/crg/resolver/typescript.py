@@ -26,7 +26,11 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from ._types import TargetRepo  # re-exported for backwards compatibility
+from ._types import (  # re-exported for backwards compatibility
+    TargetRepo,
+    resolve_dir_within,
+    resolve_existing_file,
+)
 
 __all__ = [
     "TargetRepo",
@@ -243,19 +247,33 @@ class TypeScriptResolver:
         search_roots: list[Path] = []
         for ws_glob in workspaces:
             ws_dir = ws_glob.rstrip("/*").rstrip("/")
-            search_roots.append(target_root / ws_dir)
+            ws_resolved = resolve_dir_within(target_root, ws_dir)
+            if ws_resolved is not None:
+                search_roots.append(ws_resolved)
         search_roots.append(target_root)
 
         for candidate in candidates:
             for root in search_roots:
                 for ext in (".ts", ".tsx", ".d.ts"):
-                    f = root / (candidate + ext)
-                    if f.is_file():
-                        rel = f.resolve().relative_to(target_root)
+                    if (
+                        resolve_existing_file(root, candidate + ext) is not None
+                        and (
+                            rel := resolve_existing_file(
+                                target_root, root, candidate + ext
+                            )
+                        )
+                        is not None
+                    ):
                         return f"{target.repo_id}:{rel.as_posix()}::{symbol}"
                 for index_name in ("index.ts", "index.tsx"):
-                    f = root / candidate / index_name
-                    if f.is_file():
-                        rel = f.resolve().relative_to(target_root)
+                    if (
+                        resolve_existing_file(root, candidate, index_name) is not None
+                        and (
+                            rel := resolve_existing_file(
+                                target_root, root, candidate, index_name
+                            )
+                        )
+                        is not None
+                    ):
                         return f"{target.repo_id}:{rel.as_posix()}::{symbol}"
         return None
