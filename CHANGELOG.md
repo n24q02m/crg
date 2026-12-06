@@ -2,6 +2,25 @@
 
 <!-- version list -->
 
+## v3.39.0-beta.1 (2026-12-06)
+
+### Bug Fixes
+
+- **deps**: Lock file maintenance ([#1349](https://github.com/n24q02m/crg/pull/1349),
+  [`2b7afcd`](https://github.com/n24q02m/crg/commit/2b7afcdfe6664b1bee46a47e3c1dec028fbb49b1))
+
+- **deps**: Update fastretrieval to >=1.18.0,<2 ([#1348](https://github.com/n24q02m/crg/pull/1348),
+  [`0e15093`](https://github.com/n24q02m/crg/commit/0e1509375d347298425e0b71b6f0b8d118f2a8dc))
+
+- **deps**: Update patch dependencies ([#1347](https://github.com/n24q02m/crg/pull/1347),
+  [`e15d286`](https://github.com/n24q02m/crg/commit/e15d286e6c5294819d09b4eb44a688d1f2225c88))
+
+### Features
+
+- Bump n24q02m-hull to >=0.14.0,<0.15 ([#1346](https://github.com/n24q02m/crg/pull/1346),
+  [`f1d1fdd`](https://github.com/n24q02m/crg/commit/f1d1fdd1961afe3fc07c725085f1e557f48a6670))
+
+
 ## v3.38.0 (2026-12-06)
 
 
