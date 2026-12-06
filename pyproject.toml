@@ -28,7 +28,7 @@ dependencies = [
     "networkx>=3.4,<4; python_version < '3.12'",
     "networkx>=3.7,<4; python_version >= '3.12'",
     "watchdog>=7.1.1,<8",
-    "fastretrieval>=1.17.0,<2",
+    "fastretrieval>=1.18.0,<2",
     "httpx",
     "pydantic-settings",
     # De-hosted shared core: token auth (3 modes), per-task model cells
