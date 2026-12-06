@@ -214,23 +214,27 @@ def test_scip_import_rejects_escaping_paths(tmp_path: Path) -> None:
             import_scip_index(store, scip_escape, repo_root=repo)
 
         abs_scip = repo / "abs.scip.json"
-        abs_path = str((tmp_path / "elsewhere.py").resolve())
-        abs_scip.write_text(
-            json.dumps(
-                {
-                    "documents": [
-                        {
-                            "relative_path": abs_path,
-                            "language": "python",
-                            "occurrences": [],
-                        }
-                    ]
-                }
-            ),
-            encoding="utf-8",
-        )
-        with pytest.raises(ValueError, match="escapes repository root"):
-            import_scip_index(store, abs_scip, repo_root=repo)
+        for abs_path in (
+            str((tmp_path / "elsewhere.py").resolve()),
+            "/tmp/outside.py",
+            "C:/outside.py",
+        ):
+            abs_scip.write_text(
+                json.dumps(
+                    {
+                        "documents": [
+                            {
+                                "relative_path": abs_path,
+                                "language": "python",
+                                "occurrences": [],
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with pytest.raises(ValueError, match="escapes repository root"):
+                import_scip_index(store, abs_scip, repo_root=repo)
     finally:
         store.close()
 
