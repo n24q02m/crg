@@ -22,7 +22,7 @@ classifiers = [
 ]
 dependencies = [
     "mcp>=2.3.0,<3",
-    "fastmcp[tasks]>=4.2.6,<5",
+    "fastmcp[tasks]>=4.2.7,<5",
     "tree-sitter>=0.27.0,<1",
     "tree-sitter-language-pack>=1.25.2,<2",
     "networkx>=3.4,<4; python_version < '3.12'",
@@ -68,7 +68,7 @@ dev = [
 # fastretrieval and n24q02m-hull are released by this stack and consumed
 # right after release, so they are exempt here and in renovate.json alike.
 exclude-newer = "7 days"
-exclude-newer-package = { fastretrieval = false, n24q02m-hull = false }
+exclude-newer-package = { fastretrieval = false, n24q02m-hull = false, fastmcp = false, fastmcp-slim = false, fastmcp-tasks = false }
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/crg"]
