@@ -2,6 +2,48 @@
 
 <!-- version list -->
 
+## v3.38.0-beta.1 (2026-12-06)
+
+### Bug Fixes
+
+- Harden resolver containment, ownership fallback, and path handling
+  ([#1345](https://github.com/n24q02m/crg/pull/1345),
+  [`7688591`](https://github.com/n24q02m/crg/commit/7688591062e23d5c6b967334b2908e9caed5d62d))
+
+- Reject absolute scip document paths on all platforms
+  ([#1345](https://github.com/n24q02m/crg/pull/1345),
+  [`7688591`](https://github.com/n24q02m/crg/commit/7688591062e23d5c6b967334b2908e9caed5d62d))
+
+- Separate crg-22 subprocess startup tolerance from hook latency test
+  ([#1343](https://github.com/n24q02m/crg/pull/1343),
+  [`3cc901f`](https://github.com/n24q02m/crg/commit/3cc901f6cfbe433d03f029dcc57f19280fdad2e2))
+
+- **deps**: Bump fastmcp to >=4.2.7 ([#1344](https://github.com/n24q02m/crg/pull/1344),
+  [`824835a`](https://github.com/n24q02m/crg/commit/824835a7081228bc968a2c155af57afaec929278))
+
+- **deps**: Lock file maintenance ([#1342](https://github.com/n24q02m/crg/pull/1342),
+  [`d87d9f4`](https://github.com/n24q02m/crg/commit/d87d9f479dbb35bf9104baf764bc6d908fa35903))
+
+- **deps**: Update minor dependencies ([#1333](https://github.com/n24q02m/crg/pull/1333),
+  [`f9baf66`](https://github.com/n24q02m/crg/commit/f9baf664e889cfa43287b4f932c9722cd616f00e))
+
+- **deps**: Update n24q02m-crg to >=3.36.0 ([#1341](https://github.com/n24q02m/crg/pull/1341),
+  [`521ff31`](https://github.com/n24q02m/crg/commit/521ff3148e394784e3bc9335e7823f07db8da4fb))
+
+- **deps**: Update patch dependencies ([#1340](https://github.com/n24q02m/crg/pull/1340),
+  [`a5c63fc`](https://github.com/n24q02m/crg/commit/a5c63fc61f3e065af2b1482aa1d4cf09016079e7))
+
+- **deps**: Update python:3.13-slim-bookworm Docker digest to f0fa218
+  ([#1339](https://github.com/n24q02m/crg/pull/1339),
+  [`5cf6951`](https://github.com/n24q02m/crg/commit/5cf6951d8bd114eaa29d32d60edd16390da28476))
+
+### Features
+
+- Apply Wave 5c CI/CD security hardening and BSR v1.16.0
+  ([#1338](https://github.com/n24q02m/crg/pull/1338),
+  [`e0c2051`](https://github.com/n24q02m/crg/commit/e0c20515391d28e161043dd1f5dff59c0ea038d9))
+
+
 ## v3.37.0 (2026-12-01)
 
 ### Bug Fixes
