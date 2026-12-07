@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v3.39.1-beta.1 (2026-12-07)
+
+### Bug Fixes
+
+- Support crg http cli, fix full_rebuild path, and replace posix hook
+  ([#1350](https://github.com/n24q02m/crg/pull/1350),
+  [`7d9e41f`](https://github.com/n24q02m/crg/commit/7d9e41f1577e9e2cf69ea5b95166f127d6a6bd11))
+
+
 ## v3.39.0 (2026-12-06)
 
 
