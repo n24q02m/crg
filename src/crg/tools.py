@@ -432,7 +432,12 @@ def build_or_update_graph(
         if extra_roots:
             return _full_build_federated(store, root, extra_roots)
 
-        if full_rebuild:
+        is_unbuilt = (
+            not full_rebuild
+            and store.get_metadata("last_build_type") is None
+            and store.get_metadata("last_updated") is None
+        )
+        if full_rebuild or is_unbuilt:
             result = full_build(root, store)
             return {
                 "status": "ok",

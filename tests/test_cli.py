@@ -407,3 +407,87 @@ def test_action_summary_renders_plain_positional():
     parser = argparse.ArgumentParser()
     parser.add_argument("target")
     assert _action_summary(parser) == "<target>"
+
+
+def test_serve_forwards_http_host_port_and_repo_root(monkeypatch):
+    from crg.cli import _serve
+
+    seen: dict[str, object] = {}
+
+    def fake_serve_main(repo_root: str | None = None) -> None:
+        seen["repo_root"] = repo_root
+        seen["transport"] = os.environ.get("MCP_TRANSPORT")
+        seen["host"] = os.environ.get("MCP_HOST")
+        seen["port"] = os.environ.get("MCP_PORT")
+
+    monkeypatch.delenv("MCP_TRANSPORT", raising=False)
+    monkeypatch.delenv("MCP_HOST", raising=False)
+    monkeypatch.delenv("MCP_PORT", raising=False)
+    with patch("crg.server.serve_main", fake_serve_main):
+        rc = _serve(
+            [
+                "--http",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "18433",
+                "--repo-root",
+                "/tmp/r",
+            ]
+        )
+
+    assert rc == 0
+    assert seen == {
+        "repo_root": "/tmp/r",
+        "transport": "http",
+        "host": "127.0.0.1",
+        "port": "18433",
+    }
+    assert "MCP_TRANSPORT" not in os.environ
+    assert "MCP_HOST" not in os.environ
+    assert "MCP_PORT" not in os.environ
+
+
+def test_serve_main_parses_argv_http_host_port_and_repo_root(monkeypatch, tmp_path):
+    from crg import server as server_module
+
+    captured: dict[str, object] = {}
+
+    async def fake_run_http(port: int = 0, host: str | None = None) -> None:
+        captured["port"] = port
+        captured["host"] = host
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "crg",
+            "--http",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "18433",
+            "--repo-root",
+            str(tmp_path),
+        ],
+    )
+    monkeypatch.delenv("MCP_TRANSPORT", raising=False)
+    monkeypatch.delenv("TRANSPORT_MODE", raising=False)
+    monkeypatch.setattr(server_module, "run_http", fake_run_http)
+    with patch("crg.credential_state.resolve_credential_state"):
+        server_module.serve_main()
+
+    assert captured == {"port": 18433, "host": "127.0.0.1"}
+    assert server_module._default_repo_root == str(tmp_path)
+
+
+def test_build_or_update_graph_unbuilt_repo_runs_full_build(tmp_path):
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "app.py").write_text("def hello():\n    return 1\n", encoding="utf-8")
+
+    from crg.tools import build_or_update_graph
+
+    result = build_or_update_graph(full_rebuild=False, repo_root=str(tmp_path))
+    assert result["status"] == "ok"
+    assert result["build_type"] == "full"
+    assert result["files_parsed"] >= 1

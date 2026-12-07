@@ -23,9 +23,14 @@ def test_plugin_manifest_name_is_short():
 
 
 def test_hooks_use_the_new_distribution():
-    text = (ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8")
-    assert "--from n24q02m-crg" in text
-    assert "--from better-code-review-graph" not in text
+    hooks_text = (ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8")
+    post_update_text = (ROOT / "hooks" / "post-tool-update.py").read_text(
+        encoding="utf-8"
+    )
+    assert "post-tool-update.py" in hooks_text
+    assert "--from better-code-review-graph" not in hooks_text
+    assert "n24q02m-crg" in post_update_text
+    assert "better-code-review-graph" not in post_update_text
 
 
 def _hook_commands() -> list[str]:
@@ -50,15 +55,17 @@ def test_plugin_server_launch_tracks_the_latest_release():
 
 
 def test_uvx_hooks_pin_the_interpreter_crg_requires():
-    """crg supports Python 3.13 only. Without ``--python 3.13`` the hook uses
-    the default interpreter: below 3.13 the install fails and the trailing
-    ``|| true`` hides it; on 3.14 or newer uv ignores the ``<3.14`` bound and
-    runs the hook on an unsupported Python, in a different environment from
-    the server."""
-    uvx = [c for c in _hook_commands() if c.split()[0] == "uvx"]
-    assert uvx, "the incremental-update hook runs through uvx"
-    for command in uvx:
-        assert command.startswith("uvx --python 3.13 --from n24q02m-crg "), command
+    """Pin ``--python 3.13`` for the cross-platform post-tool-update hook so
+    incremental updates share the same uvx environment as the server without
+    relying on a POSIX shell."""
+    post_update_text = (ROOT / "hooks" / "post-tool-update.py").read_text(
+        encoding="utf-8"
+    )
+    for token in ('"--python"', '"3.13"', '"--from"', '"n24q02m-crg"'):
+        assert token in post_update_text, f"missing {token} in post-tool-update.py"
+    for command in _hook_commands():
+        if command.split()[0] == "uvx":
+            assert command.startswith("uvx --python 3.13 --from n24q02m-crg "), command
 
 
 def test_smithery_launch_matches_the_plugin():

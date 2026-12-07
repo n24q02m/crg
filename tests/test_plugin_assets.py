@@ -342,3 +342,11 @@ class TestBranchSyncCheck:
         result = _run_hook(self.SCRIPT, tmp_path, _post_tool_use("git pull", tmp_path))
         assert result.returncode == 0
         assert result.stdout == ""
+
+
+def test_post_tool_update_silent_when_no_graph(tmp_path):
+    (tmp_path / ".git").mkdir()
+    result = _run_hook("post-tool-update.py", tmp_path)
+    assert result.returncode == 0
+    assert result.stdout == ""
+    assert result.stderr == ""
