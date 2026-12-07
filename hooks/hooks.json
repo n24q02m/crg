@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uvx --python 3.13 --from n24q02m-crg python -c \"from crg.incremental import incremental_update_from_hook; incremental_update_from_hook()\" 2>/dev/null || true"
+            "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/post-tool-update.py\""
           }
         ]
       },

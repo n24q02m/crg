@@ -29,9 +29,38 @@ def _version() -> str:
 
 
 def _serve(argv: list[str]) -> int | None:
+    import argparse
+
     from .server import serve_main
 
-    serve_main()
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--http", action="store_true")
+    parser.add_argument("--host", default=None)
+    parser.add_argument("--port", type=int, default=None)
+    parser.add_argument("--repo-root", default=None)
+    parsed, _ = parser.parse_known_args(argv)
+
+    env_overrides: dict[str, str] = {}
+    if parsed.http:
+        env_overrides["MCP_TRANSPORT"] = "http"
+    if parsed.host is not None:
+        env_overrides["MCP_HOST"] = parsed.host
+    if parsed.port is not None:
+        env_overrides["MCP_PORT"] = str(parsed.port)
+
+    prev = {k: os.environ.get(k) for k in env_overrides}
+    os.environ.update(env_overrides)
+    try:
+        if parsed.repo_root is not None:
+            serve_main(repo_root=parsed.repo_root)
+        else:
+            serve_main()
+    finally:
+        for k, old in prev.items():
+            if old is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = old
     return 0
 
 

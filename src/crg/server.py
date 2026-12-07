@@ -1147,7 +1147,7 @@ async def _security_mcp_tool(
 # ---------------------------------------------------------------------------
 
 
-async def run_http(port: int = 0) -> None:
+async def run_http(port: int = 0, host: str | None = None) -> None:
     """Run as HTTP server with hull-core token auth.
 
     Post-de-host (spec 2026-09-26 §4): the serving surface is crg's FastMCP
@@ -1168,7 +1168,8 @@ async def run_http(port: int = 0) -> None:
 
     from .config import ServerConfigError, load_instance_settings
 
-    host = os.environ.get("MCP_HOST") or None
+    if host is None:
+        host = os.environ.get("MCP_HOST") or None
     settings = load_instance_settings()
     if port == 0:
         port = int(os.environ.get("MCP_PORT", str(settings.server.port)))
@@ -1225,7 +1226,18 @@ def serve_main(repo_root: str | None = None) -> None:
     See the shared "stdio + pure-HTTP multi-user" design note for the
     transport-mode rationale.
     """
+    import argparse
     import sys
+
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--http", action="store_true")
+    parser.add_argument("--host", default=None)
+    parser.add_argument("--port", type=int, default=None)
+    parser.add_argument("--repo-root", default=None)
+    parsed, _ = parser.parse_known_args(sys.argv[1:])
+
+    if repo_root is None:
+        repo_root = parsed.repo_root
 
     global _default_repo_root
     _default_repo_root = repo_root
@@ -1254,7 +1266,8 @@ def serve_main(repo_root: str | None = None) -> None:
         pass
 
     is_http = (
-        "--http" in sys.argv
+        parsed.http
+        or "--http" in sys.argv
         or os.environ.get("MCP_TRANSPORT") == "http"
         or os.environ.get("TRANSPORT_MODE") == "http"
     )
@@ -1266,7 +1279,7 @@ def serve_main(repo_root: str | None = None) -> None:
 
         resolve_credential_state()
 
-        asyncio.run(run_http())
+        asyncio.run(run_http(port=parsed.port or 0, host=parsed.host))
         return
 
     # Stdio mode (default): run FastMCP stdio server directly. No bridge
