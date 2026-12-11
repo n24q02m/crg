@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v3.39.2-beta.2 (2026-12-11)
+
+### Bug Fixes
+
+- Handle unset home directory in 005 temporal migration
+  ([#1355](https://github.com/n24q02m/crg/pull/1355),
+  [`c3d4696`](https://github.com/n24q02m/crg/commit/c3d4696cfea608067d446a049bdf17de96619081))
+
+
 ## v3.39.2-beta.1 (2026-12-11)
 
 ### Bug Fixes
