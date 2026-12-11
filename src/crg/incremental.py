@@ -22,7 +22,7 @@ from watchdog.observers import Observer
 
 from .federation import link_http_endpoints
 from .graph import GraphStore
-from .parser import CodeParser
+from .parser import CodeParser, GrammarUnavailableError
 
 if TYPE_CHECKING:
     from .federation import RepoRegistry
@@ -402,6 +402,10 @@ def full_build(repo_root: Path, store: GraphStore) -> dict:
             total_edges += n_edges
         except (OSError, PermissionError) as e:
             errors.append({"file": rel_path, "error": str(e)})
+        except GrammarUnavailableError:
+            # A broken host, not a broken file: recording it per file would let
+            # the build finish as a successful 0-node graph.
+            raise
         except Exception as e:
             logger.warning("Error parsing %s: %s", rel_path, e)
             errors.append({"file": rel_path, "error": str(e)})
@@ -587,6 +591,10 @@ def _update_files_in_store(
             actually_updated.add(rel_path)
         except (OSError, PermissionError) as e:
             errors.append({"file": rel_path, "error": str(e)})
+        except GrammarUnavailableError:
+            # A broken host, not a broken file: recording it per file would let
+            # the build finish as a successful 0-node graph.
+            raise
         except Exception as e:
             logger.warning("Error parsing %s: %s", rel_path, e)
             errors.append({"file": rel_path, "error": str(e)})
