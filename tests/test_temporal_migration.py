@@ -704,3 +704,65 @@ def test_read_head_sha_bad_git_file(tmp_path: Path) -> None:
     (tmp_path / ".git").write_text("not a gitdir pointer\n")
     with pytest.raises(RuntimeError, match="unrecognized .git file"):
         module._read_head_sha(tmp_path)
+
+
+def test_data_dir_subs_base_uses_crg_data_dir_without_home(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``CRG_DATA_DIR`` avoids calling ``Path.home()`` when HOME is unset."""
+    module = _load_migration_module()
+    crg_data_dir = tmp_path / "crg-data"
+    monkeypatch.setenv("CRG_DATA_DIR", str(crg_data_dir))
+    monkeypatch.setattr(
+        Path,
+        "home",
+        classmethod(
+            lambda cls: (_ for _ in ()).throw(
+                RuntimeError("Could not determine home directory.")
+            )
+        ),
+    )
+    assert module._data_dir_subs_base() == (crg_data_dir / "subs").resolve()
+
+
+def test_is_data_dir_store_returns_false_when_home_unavailable(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Unset HOME and unset ``CRG_DATA_DIR`` cleanly return ``False``."""
+    module = _load_migration_module()
+    monkeypatch.delenv("CRG_DATA_DIR", raising=False)
+    monkeypatch.setattr(
+        Path,
+        "home",
+        classmethod(
+            lambda cls: (_ for _ in ()).throw(
+                RuntimeError("Could not determine home directory.")
+            )
+        ),
+    )
+    assert module._is_data_dir_store(tmp_path / ".crg" / "graph.db") is False
+
+
+def test_upgrade_005_succeeds_when_home_unavailable(
+    repo_with_db: tuple[Path, Path, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Upgrading through ``005_temporal_columns`` works with HOME/USERPROFILE unset."""
+    db_path, _repo, head_sha = repo_with_db
+    monkeypatch.delenv("CRG_DATA_DIR", raising=False)
+    monkeypatch.setattr(
+        Path,
+        "home",
+        classmethod(
+            lambda cls: (_ for _ in ()).throw(
+                RuntimeError("Could not determine home directory.")
+            )
+        ),
+    )
+    cfg = _alembic_config_for(db_path)
+    command.upgrade(cfg, "head")
+    info = _column_info(db_path, "nodes", "valid_from_sha")
+    assert info is not None
+    assert info[3] is not None and head_sha in info[3]

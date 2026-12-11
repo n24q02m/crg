@@ -168,7 +168,8 @@ def _data_dir_subs_base() -> Path:
     set, otherwise ``~/.crg``. Per-subject stores (multi-user HTTP
     mode) live at ``<base>/subs/<sub>/graph.db`` under this root.
     """
-    base = Path(os.environ.get("CRG_DATA_DIR", str(Path.home() / ".crg")))
+    raw = os.environ.get("CRG_DATA_DIR")
+    base = Path(raw) if raw else Path.home() / ".crg"
     return (base / "subs").resolve()
 
 
@@ -186,7 +187,7 @@ def _is_data_dir_store(db_path: Path) -> bool:
     """
     try:
         return db_path.resolve().is_relative_to(_data_dir_subs_base())
-    except (OSError, ValueError):
+    except (OSError, ValueError, RuntimeError):
         return False
 
 
