@@ -57,7 +57,7 @@ dev = [
     "pytest-timeout",
     "ruff==0.17.6",
     "syrupy",
-    "ty==0.0.115",
+    "ty==1.1.0",
 ]
 
 [tool.uv]
