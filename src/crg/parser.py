@@ -9,7 +9,9 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -30,6 +32,36 @@ class GrammarUnavailableError(RuntimeError):
     be resolved, downloaded, or loaded. Distinct from an unsupported
     language, which is an ordinary empty result.
     """
+
+
+def _fallback_grammar_cache_dir() -> Path:
+    """Writable grammar cache location for hosts with no resolvable home.
+
+    ``$CRG_CACHE_DIR`` wins; otherwise ``<$N24Q02M_HOME or the system temp dir>
+    /crg-ts-grammars``.
+    """
+    override = os.environ.get("CRG_CACHE_DIR")
+    if override:
+        return Path(override)
+    return Path(os.environ.get("N24Q02M_HOME") or tempfile.gettempdir()) / (
+        "crg-ts-grammars"
+    )
+
+
+def _ensure_grammar_cache_dir() -> None:
+    """Pin a writable grammar cache when tree-sitter cannot resolve its own.
+
+    ``tslp.cache_dir()`` derives the cache from ``$HOME`` / ``$XDG_CACHE_HOME``
+    (``%LOCALAPPDATA%`` on Windows) and raises when none exists, e.g. in a
+    stripped container. A resolvable default is left untouched.
+    """
+    try:
+        tslp.cache_dir()
+    except Exception:
+        fallback = _fallback_grammar_cache_dir()
+        fallback.mkdir(parents=True, exist_ok=True)
+        tslp.configure(tslp.PackConfig(cache_dir=str(fallback)))
+        logger.info("tree-sitter grammar cache pinned to %s", fallback)
 
 
 # ---------------------------------------------------------------------------
@@ -556,6 +588,7 @@ class CodeParser:
             if language not in SUPPORTED_LANGUAGES:
                 return None
             try:
+                _ensure_grammar_cache_dir()
                 # tslp.get_parser expects SupportedLanguage (a large Literal
                 # union). Membership in SUPPORTED_LANGUAGES is checked above,
                 # so narrowing through cast is safe here.
@@ -572,8 +605,7 @@ class CodeParser:
                     f"resolvable and writable "
                     f"(tree_sitter_language_pack.cache_dir()); on a host with "
                     f"no network or no usable cache location, pre-download the "
-                    f"grammars or pin the cache explicitly via "
-                    f"tslp.configure(tslp.PackConfig(cache_dir=...))."
+                    f"grammars or point CRG_CACHE_DIR at a writable directory."
                 ) from exc
         return self._parsers[language]
 

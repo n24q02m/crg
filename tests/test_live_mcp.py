@@ -512,10 +512,8 @@ class TestLiveMCP:
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 result = await session.call_tool("graph", {"action": "nonexistent"})
-                data = _parse_result_text(result)
-                if isinstance(data, dict):
-                    assert "error" in data
-                    assert "valid_actions" in data
+                assert result.isError
+                assert "Unknown action" in _parse_result_text(result)
 
     async def test_query_invalid_pattern(self, sample_repo: Path):
         """query action=query with invalid pattern returns error."""
@@ -563,9 +561,8 @@ class TestLiveMCP:
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 result = await session.call_tool("query", {"action": "nonexistent"})
-                data = _parse_result_text(result)
-                if isinstance(data, dict):
-                    assert "error" in data
+                assert result.isError
+                assert "Unknown action" in _parse_result_text(result)
 
     async def test_config_invalid_action(self):
         """config with invalid action returns error."""
@@ -573,10 +570,8 @@ class TestLiveMCP:
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 result = await session.call_tool("config", {"action": "nonexistent"})
-                data = _parse_result_text(result)
-                if isinstance(data, dict):
-                    assert "error" in data
-                    assert "valid_actions" in data
+                assert result.isError
+                assert "Unknown action" in _parse_result_text(result)
 
     async def test_help_invalid_topic(self):
         """help with invalid topic returns error."""

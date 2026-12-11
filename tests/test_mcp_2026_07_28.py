@@ -18,6 +18,8 @@ from fastmcp.skills.extension import (
 )
 from fastmcp_tasks.client import call_tool_task
 from hull_core.server import SKILLS_EXTENSION_ID, TASKS_EXTENSION_ID
+from packaging.requirements import Requirement
+from packaging.version import Version
 
 from crg import server as crg_server
 
@@ -36,7 +38,15 @@ def test_pyproject_bundles_skills_into_wheel() -> None:
     assert not any(d.lower().startswith("semgrep") for d in deps)
     assert not any("1.23.3" in d for d in deps)
     assert any(d.startswith("fastmcp[tasks]") for d in deps)
-    assert any(d.startswith("n24q02m-hull>=0.14.0,") for d in deps)
+    hull = [Requirement(d) for d in deps if Requirement(d).name == "n24q02m-hull"]
+    assert len(hull) == 1
+    lower_bounds = [
+        Version(spec.version)
+        for spec in hull[0].specifier
+        if spec.operator in (">=", ">", "==", "~=")
+    ]
+    assert lower_bounds
+    assert max(lower_bounds) >= Version("0.14.0")
 
 
 def test_resolve_skills_dir_repo_fallback() -> None:

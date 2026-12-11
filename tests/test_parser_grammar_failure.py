@@ -84,14 +84,13 @@ class TestGrammarFailureIsLoud:
             with pytest.raises(GrammarUnavailableError):
                 parser.parse_bytes(Path(f"sample{suffix}"), b"x")
 
-    def test_full_build_reports_the_failure_instead_of_an_empty_graph(
+    def test_full_build_raises_instead_of_returning_an_empty_graph(
         self, broken_grammar, tmp_path
     ):
-        """The build path must surface the cause, not report a clean zero.
+        """``full_build`` must not record a host fault as a per-file error.
 
-        ``incremental.full_build`` already records per-file failures into a
-        returned ``errors`` list; swallowing inside ``_get_parser`` meant that
-        channel stayed empty while the graph came out empty too.
+        Recording it in the returned ``errors`` list let the build finish,
+        stamp ``last_build_type`` and report a successful 0-node graph.
         """
         from crg.graph import GraphStore
         from crg.incremental import full_build
@@ -102,13 +101,209 @@ class TestGrammarFailureIsLoud:
 
         store = GraphStore(str(tmp_path / "graph.db"))
         try:
-            result = full_build(repo, store)
+            with pytest.raises(GrammarUnavailableError, match=_CACHE_ERROR):
+                full_build(repo, store)
+            assert store.get_metadata("last_build_type") is None
         finally:
             store.close()
 
-        assert result["total_nodes"] == 0
-        assert result["errors"], "a zero-node build must not report zero errors"
-        assert any(_CACHE_ERROR in e["error"] for e in result["errors"])
+    def test_incremental_update_raises_instead_of_returning_an_empty_graph(
+        self, broken_grammar, tmp_path
+    ):
+        from crg.graph import GraphStore
+        from crg.incremental import incremental_update
+
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "mod.py").write_text("def outer():\n    return 1\n")
+
+        store = GraphStore(str(tmp_path / "graph.db"))
+        try:
+            with pytest.raises(GrammarUnavailableError, match=_CACHE_ERROR):
+                incremental_update(repo, store, changed_files=["mod.py"])
+        finally:
+            store.close()
+
+
+class TestBuildToolFailsLoudly:
+    """``build_or_update_graph`` and the CLI must report a broken grammar."""
+
+    @pytest.fixture
+    def repo(self, tmp_path):
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / ".git").mkdir()
+        (repo / "mod.py").write_text("def outer():\n    return 1\n")
+        return repo
+
+    @pytest.mark.parametrize("roots_arg", [None, "extra"])
+    def test_full_build_returns_error_status(
+        self, broken_grammar, repo, tmp_path, roots_arg
+    ):
+        from crg.tools import build_or_update_graph
+
+        roots = None
+        if roots_arg:
+            extra = tmp_path / roots_arg
+            extra.mkdir()
+            (extra / "other.py").write_text("def other():\n    return 2\n")
+            roots = [str(extra)]
+
+        result = build_or_update_graph(
+            full_rebuild=True, repo_root=str(repo), roots=roots
+        )
+
+        assert result["status"] == "error"
+        assert _CACHE_ERROR in result["error"]
+        assert "total_nodes" not in result
+
+    def test_cli_build_exits_nonzero_with_stderr_message(
+        self, broken_grammar, repo, monkeypatch, capsys
+    ):
+        import sys
+
+        from crg.cli import main
+
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            ["crg", "graph", "build", "--full-rebuild", "--repo-root", str(repo)],
+        )
+
+        assert main() == 1
+        assert _CACHE_ERROR in capsys.readouterr().err
+
+
+class TestGrammarCacheFallback:
+    """A host with no resolvable home still gets a writable grammar cache."""
+
+    @pytest.fixture
+    def no_home_cache(self, monkeypatch):
+        """``tslp.cache_dir()`` raises; ``tslp.configure`` is recorded."""
+        configured: list[str] = []
+
+        def _unresolvable():
+            raise RuntimeError("Could not determine a cache directory")
+
+        monkeypatch.setattr("crg.parser.tslp.cache_dir", _unresolvable)
+        monkeypatch.setattr(
+            "crg.parser.tslp.configure",
+            lambda config: configured.append(config.cache_dir),
+        )
+        for var in ("CRG_CACHE_DIR", "N24Q02M_HOME"):
+            monkeypatch.delenv(var, raising=False)
+        return configured
+
+    def test_crg_cache_dir_env_wins(self, no_home_cache, monkeypatch, tmp_path):
+        from crg.parser import _ensure_grammar_cache_dir
+
+        target = tmp_path / "explicit" / "grammars"
+        monkeypatch.setenv("CRG_CACHE_DIR", str(target))
+        monkeypatch.setenv("N24Q02M_HOME", str(tmp_path / "home"))
+
+        _ensure_grammar_cache_dir()
+
+        assert no_home_cache == [str(target)]
+        assert target.is_dir()
+
+    def test_n24q02m_home_is_the_second_choice(
+        self, no_home_cache, monkeypatch, tmp_path
+    ):
+        from crg.parser import _ensure_grammar_cache_dir
+
+        monkeypatch.setenv("N24Q02M_HOME", str(tmp_path / "home"))
+
+        _ensure_grammar_cache_dir()
+
+        expected = tmp_path / "home" / "crg-ts-grammars"
+        assert no_home_cache == [str(expected)]
+        assert expected.is_dir()
+
+    def test_system_temp_dir_is_the_last_resort(
+        self, no_home_cache, monkeypatch, tmp_path
+    ):
+        from crg.parser import _ensure_grammar_cache_dir
+
+        monkeypatch.setattr("crg.parser.tempfile.gettempdir", lambda: str(tmp_path))
+
+        _ensure_grammar_cache_dir()
+
+        expected = tmp_path / "crg-ts-grammars"
+        assert no_home_cache == [str(expected)]
+        assert expected.is_dir()
+
+    def test_resolvable_default_is_left_alone(self, monkeypatch):
+        from crg.parser import _ensure_grammar_cache_dir
+
+        configured: list[object] = []
+        monkeypatch.setattr("crg.parser.tslp.cache_dir", lambda: "/somewhere")
+        monkeypatch.setattr("crg.parser.tslp.configure", configured.append)
+
+        _ensure_grammar_cache_dir()
+
+        assert configured == []
+
+    def test_unwritable_fallback_surfaces_as_grammar_unavailable(
+        self, no_home_cache, monkeypatch, tmp_path
+    ):
+        blocker = tmp_path / "file"
+        blocker.write_text("not a directory")
+        monkeypatch.setenv("CRG_CACHE_DIR", str(blocker / "grammars"))
+
+        with pytest.raises(GrammarUnavailableError, match="CRG_CACHE_DIR"):
+            CodeParser()._get_parser("python")
+
+    @pytest.mark.timeout(120)
+    def test_stripped_home_environment_still_builds_nodes(self, tmp_path):
+        """A fresh interpreter with no HOME / LOCALAPPDATA / USERPROFILE builds.
+
+        ``CRG_CACHE_DIR`` points at the already-downloaded grammars so the test
+        needs no network; where the platform resolves a cache without any of
+        these variables (Windows), the fallback is simply not needed.
+        """
+        import os
+        import sys
+
+        import tree_sitter_language_pack as tslp
+
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "mod.py").write_text("def outer():\n    return 1\n")
+
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k.upper()
+            not in {
+                "HOME",
+                "USERPROFILE",
+                "LOCALAPPDATA",
+                "APPDATA",
+                "XDG_CACHE_HOME",
+                "XDG_DATA_HOME",
+                "TREE_SITTER_LANGUAGE_PACK_CACHE_DIR",
+            }
+        }
+        env["CRG_CACHE_DIR"] = str(Path(tslp.cache_dir()).parents[2])
+        script = (
+            "from crg.graph import GraphStore\n"
+            "from crg.incremental import full_build\n"
+            f"store = GraphStore({str(tmp_path / 'graph.db')!r})\n"
+            f"result = full_build(__import__('pathlib').Path({str(repo)!r}), store)\n"
+            "store.close()\n"
+            "print('NODES', result['total_nodes'])\n"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", script],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+
+        assert proc.returncode == 0, proc.stderr
+        nodes = int(proc.stdout.split("NODES")[1].split()[0])
+        assert nodes > 0
 
 
 class TestUnsupportedLanguageStaysQuiet:
