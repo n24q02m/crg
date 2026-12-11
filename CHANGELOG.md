@@ -2,6 +2,27 @@
 
 <!-- version list -->
 
+## v3.39.2-beta.1 (2026-12-11)
+
+### Bug Fixes
+
+- Expect ToolError for unknown security action ([#1354](https://github.com/n24q02m/crg/pull/1354),
+  [`579a2f9`](https://github.com/n24q02m/crg/commit/579a2f9c695266ab99d57d75b744e1030c4f9499))
+
+- Fail loudly on missing tree-sitter grammar and add cache fallback
+  ([#1354](https://github.com/n24q02m/crg/pull/1354),
+  [`579a2f9`](https://github.com/n24q02m/crg/commit/579a2f9c695266ab99d57d75b744e1030c4f9499))
+
+- **deps**: Update minor dependencies ([#1352](https://github.com/n24q02m/crg/pull/1352),
+  [`20d79fd`](https://github.com/n24q02m/crg/commit/20d79fd890ee12c2c6c69caecaeae836def404f0))
+
+- **deps**: Update patch dependencies ([#1351](https://github.com/n24q02m/crg/pull/1351),
+  [`034a0df`](https://github.com/n24q02m/crg/commit/034a0df08874a100ffd7edfe63918fc3bbd84248))
+
+- **deps**: Update ty to v1 ([#1353](https://github.com/n24q02m/crg/pull/1353),
+  [`f99d37d`](https://github.com/n24q02m/crg/commit/f99d37da680eb869d05ed690e2d086f15a4f9d44))
+
+
 ## v3.39.1 (2026-12-07)
 
 
