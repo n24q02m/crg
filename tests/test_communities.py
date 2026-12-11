@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import networkx as nx
 import pytest
+from fastmcp.exceptions import ToolError
 
 from crg import communities as communities_module
 from crg.communities import _refine_partition, leiden, leiden_partition, modularity
@@ -436,9 +437,9 @@ def test_query_tool_dispatches_communities():
     mock_tool.assert_called_once_with(
         resolution=1.5, seed=7, limit=3, repo_root="/r", as_of=""
     )
-    unknown = query(action="communitys")
-    assert "communities" in unknown["valid_actions"]
-    assert "Did you mean 'communities'" in unknown["error"]
+    with pytest.raises(ToolError, match="Did you mean 'communities'") as unknown:
+        query(action="communitys")
+    assert "communities" in str(unknown.value).split("Valid actions:")[1]
 
 
 def test_cli_query_communities(capsys):

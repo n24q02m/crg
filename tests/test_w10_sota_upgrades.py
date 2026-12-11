@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import numpy as np
 import pytest
+from fastmcp.exceptions import ToolError
 
 from benchmarks.run_scip_benchmark import run_benchmark
 from crg.cli import _build_parser
@@ -1663,8 +1664,8 @@ def test_crg_final_sota_branch_coverage(
         store.close()
 
     # Unknown review action + graph export/import
-    bad_rev = mcp_review(action="contexttt", repo_root=str(repo))
-    assert "Did you mean 'context'" in bad_rev["error"]
+    with pytest.raises(ToolError, match="Did you mean 'context'"):
+        mcp_review(action="contexttt", repo_root=str(repo))
 
     graphml_out = tmp_path / "exported.graphml"
     exp_res = mcp_graph(

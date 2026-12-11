@@ -543,7 +543,7 @@ def _run_federated_parse_loop(
     target_repos: list[Any],
 ) -> dict[str, Any]:
     """Walk all roots and parse files (Task 10)."""
-    from .parser import CodeParser
+    from .parser import CodeParser, GrammarUnavailableError
 
     parser = CodeParser()
     total_files = 0
@@ -583,6 +583,9 @@ def _run_federated_parse_loop(
                 total_nodes += len(nodes)
                 total_edges += len(edges)
                 total_files += 1
+            except GrammarUnavailableError:
+                # Host fault, not a per-file error: fail the whole build.
+                raise
             except Exception as e:
                 errors.append({"file": str(full_path), "error": str(e)})
 

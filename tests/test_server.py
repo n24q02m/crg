@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import pytest
 import uvicorn
+from fastmcp.exceptions import ToolError
 
 from crg.config import ServerConfigError
 from crg.server import (
@@ -90,9 +91,9 @@ class TestGraphTool:
         assert result["status"] == "ok"
 
     def test_unknown_action(self):
-        result = graph(action="nonexistent")
-        assert "error" in result
-        assert "valid_actions" in result
+        with pytest.raises(ToolError, match="Unknown action 'nonexistent'") as exc:
+            graph(action="nonexistent")
+        assert "Valid actions:" in str(exc.value)
 
 
 # ---------------------------------------------------------------------------
@@ -197,9 +198,9 @@ class TestQueryTool:
         assert result["status"] == "ok"
 
     def test_unknown_action(self):
-        result = query(action="nonexistent")
-        assert "error" in result
-        assert "valid_actions" in result
+        with pytest.raises(ToolError, match="Unknown action 'nonexistent'") as exc:
+            query(action="nonexistent")
+        assert "Valid actions:" in str(exc.value)
 
 
 # ---------------------------------------------------------------------------
@@ -291,16 +292,17 @@ def _make_mini_repo(tmp_path):
 
 class TestConfigTool:
     async def test_unknown_action(self):
-        result = await config(action="nonexistent")
-        assert "error" in result
-        assert "valid_actions" in result
-        assert "models" not in result["valid_actions"]
+        with pytest.raises(ToolError, match="Unknown action 'nonexistent'") as exc:
+            await config(action="nonexistent")
+        valid = str(exc.value).split("Valid actions:")[1]
+        assert "status" in valid
+        assert "models" not in valid
 
     async def test_models_action_removed(self):
         """The models catalog-listing action no longer exists."""
-        result = await config(action="models")
-        assert "Unknown action 'models'" in result["error"]
-        assert "models" not in result["valid_actions"]
+        with pytest.raises(ToolError, match="Unknown action 'models'") as exc:
+            await config(action="models")
+        assert "models" not in str(exc.value).split("Valid actions:")[1]
 
     async def test_status_does_not_load_embedding_model(self, tmp_path):
         """config(status) must NOT init the embedding backend.

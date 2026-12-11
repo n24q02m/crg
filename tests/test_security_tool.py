@@ -16,6 +16,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from fastmcp.exceptions import ToolError
 
 from crg.graph import GraphStore
 from crg.parser import NodeInfo
@@ -520,9 +521,9 @@ def test_server_security_tool_dispatches_rule_list(tmp_path: Path) -> None:
 def test_server_security_tool_invalid_action_returns_error() -> None:
     from crg.server import security as security_tool
 
-    payload = security_tool(action="bogus")
-    assert "error" in payload
-    assert "bogus" in payload["error"]
+    with pytest.raises(ToolError, match="Unknown action 'bogus'") as exc:
+        security_tool(action="bogus")
+    assert "Valid actions:" in str(exc.value)
 
 
 def test_parse_simple_yaml_with_hash_in_quotes():

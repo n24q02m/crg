@@ -169,6 +169,10 @@ def _handle_graph(args: argparse.Namespace) -> int:
         if args.roots is not None:
             kwargs["roots"] = args.roots
         result = build_or_update_graph(**kwargs)
+        if result.get("status") == "error":
+            import sys
+
+            print(f"crg graph build failed: {result.get('error')}", file=sys.stderr)
     elif action == "embed":
         result = embed_graph(repo_root=args.repo_root)
     elif action == "stats":

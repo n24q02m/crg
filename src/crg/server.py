@@ -15,9 +15,10 @@ from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as pkg_version
 from importlib.resources import files
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
 from fastmcp_tasks import TasksExtension
 from hull_core.server import attach_skills_provider, build_task_config
 from mcp.types import ToolAnnotations
@@ -212,6 +213,23 @@ _register_mcp_extensions(mcp)
 # ---------------------------------------------------------------------------
 
 
+def _unknown_action(action: str, valid_actions: list[str]) -> NoReturn:
+    """Reject an unrecognised ``action`` as an MCP tool error.
+
+    Raises :class:`ToolError` (not a plain ``{"error": ...}`` dict) so the MCP
+    result carries ``isError=True`` and clients can tell a rejected call from a
+    successful one.
+    """
+    import difflib
+
+    closest = difflib.get_close_matches(action, valid_actions, n=1)
+    suggestion = f" Did you mean '{closest[0]}'?" if closest else ""
+    raise ToolError(
+        f"Unknown action '{action}'.{suggestion} "
+        f"Valid actions: {', '.join(valid_actions)}."
+    )
+
+
 def graph(
     action: str,
     full_rebuild: bool = False,
@@ -278,8 +296,6 @@ def graph(
         case "summarize":
             return summarize_graph_dispatch(repo_root=repo_root, max_nodes=max_nodes)
         case _:
-            import difflib
-
             valid_actions = [
                 "build",
                 "embed",
@@ -290,12 +306,7 @@ def graph(
                 "summarize",
                 "update",
             ]
-            closest = difflib.get_close_matches(action, valid_actions, n=1)
-            suggestion = f" Did you mean '{closest[0]}'?" if closest else ""
-            return {
-                "error": f"Unknown action '{action}'.{suggestion}",
-                "valid_actions": valid_actions,
-            }
+            _unknown_action(action, valid_actions)
 
 
 @mcp.tool(
@@ -522,8 +533,6 @@ def query(
                 as_of=as_of,
             )
         case _:
-            import difflib
-
             valid_actions = [
                 "communities",
                 "diff",
@@ -534,12 +543,7 @@ def query(
                 "search",
                 "spot_check",
             ]
-            closest = difflib.get_close_matches(action, valid_actions, n=1)
-            suggestion = f" Did you mean '{closest[0]}'?" if closest else ""
-            return {
-                "error": f"Unknown action '{action}'.{suggestion}",
-                "valid_actions": valid_actions,
-            }
+            _unknown_action(action, valid_actions)
 
 
 # ---------------------------------------------------------------------------
@@ -662,15 +666,8 @@ def review(
                 repo=repo,
             )
         case _:
-            import difflib
-
             valid_actions = ["context", "delta", "tests"]
-            closest = difflib.get_close_matches(action, valid_actions, n=1)
-            suggestion = f" Did you mean '{closest[0]}'?" if closest else ""
-            return {
-                "error": f"Unknown action '{action}'.{suggestion}",
-                "valid_actions": valid_actions,
-            }
+            _unknown_action(action, valid_actions)
 
 
 # ---------------------------------------------------------------------------
@@ -805,8 +802,6 @@ async def config(
                 "message": "Credential state refreshed.",
             }
         case _:
-            import difflib
-
             valid_actions = [
                 "cache_clear",
                 "set",
@@ -817,12 +812,7 @@ async def config(
                 "setup_status",
                 "status",
             ]
-            closest = difflib.get_close_matches(action, valid_actions, n=1)
-            suggestion = f" Did you mean '{closest[0]}'?" if closest else ""
-            return {
-                "error": f"Unknown action '{action}'.{suggestion}",
-                "valid_actions": valid_actions,
-            }
+            _unknown_action(action, valid_actions)
 
 
 def _config_status(repo_root: str | None) -> dict[str, Any]:
@@ -1077,15 +1067,8 @@ def security(
         case "rule_list":
             return security_rule_list(engine=engine)
         case _:
-            import difflib
-
             valid_actions = ["paths", "report", "rule_list", "scan", "suppress"]
-            closest = difflib.get_close_matches(action, valid_actions, n=1)
-            suggestion = f" Did you mean '{closest[0]}'?" if closest else ""
-            return {
-                "error": f"Unknown action '{action}'.{suggestion}",
-                "valid_actions": valid_actions,
-            }
+            _unknown_action(action, valid_actions)
 
 
 @mcp.tool(

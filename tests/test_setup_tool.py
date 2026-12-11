@@ -11,6 +11,7 @@ host-only material in instance config ``[models.<task>]`` cells or
 from __future__ import annotations
 
 import pytest
+from fastmcp.exceptions import ToolError
 
 from crg.credential_state import CredentialState
 
@@ -183,14 +184,13 @@ class TestSetupUnknownAction:
         """Unknown action returns error with valid actions."""
         from crg.server import config
 
-        result = await config(action="nonexistent_setup_action")
-        assert "error" in result
-        assert "valid_actions" in result
+        with pytest.raises(ToolError, match="Unknown action") as exc:
+            await config(action="nonexistent_setup_action")
+        assert "Valid actions:" in str(exc.value)
 
     async def test_setup_prefix_typo_suggestion(self):
         """Typo in setup_ action returns a suggestion."""
         from crg.server import config
 
-        result = await config(action="setup_statu")
-        assert "error" in result
-        assert "setup_status" in result["error"]
+        with pytest.raises(ToolError, match="setup_status"):
+            await config(action="setup_statu")
