@@ -2,6 +2,18 @@
 
 <!-- version list -->
 
+## v3.40.0-beta.1 (2026-12-13)
+
+### Features
+
+- Add status/doctor CLI subcommands and optimize phase2 type-inferred resolver
+  ([#1358](https://github.com/n24q02m/crg/pull/1358),
+  [`3d67c95`](https://github.com/n24q02m/crg/commit/3d67c95e95e97c39b7f1fb3a8b0db762d19a7e5b))
+
+- Embed sanitized terminal demo gif in README ([#1359](https://github.com/n24q02m/crg/pull/1359),
+  [`b7efccb`](https://github.com/n24q02m/crg/commit/b7efccbb30879d6877ad3c47f5af033abd669466))
+
+
 ## v3.39.3 (2026-12-13)
 
 
