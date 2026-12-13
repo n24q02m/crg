@@ -537,6 +537,7 @@ class TestLiveMCP:
                         "repo_root": str(sample_repo),
                     },
                 )
+                assert result.isError
                 data = _parse_result_text(result)
                 text = (
                     json.dumps(data).lower()
@@ -551,9 +552,9 @@ class TestLiveMCP:
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 result = await session.call_tool("query", {"action": "search"})
+                assert result.isError
                 data = _parse_result_text(result)
-                if isinstance(data, dict):
-                    assert "error" in data
+                assert "search_query" in str(data)
 
     async def test_query_unknown_action(self):
         """query with unknown action returns error."""
@@ -607,9 +608,9 @@ class TestLiveMCP:
                         "repo_root": str(sample_repo),
                     },
                 )
+                assert result.isError
                 data = _parse_result_text(result)
-                assert isinstance(data, dict)
-                assert "error" in data
+                assert "target" in str(data)
 
     async def test_config_set_invalid_key(self):
         """config action=set with invalid key returns error."""
@@ -646,7 +647,8 @@ class TestLiveMCP:
                     "query",
                     {"action": "query", "repo_root": str(sample_repo)},
                 )
+                assert result.isError
                 data = _parse_result_text(result)
-                assert isinstance(data, dict)
-                assert "error" in data
-                assert "valid_patterns" in data
+                text = json.dumps(data) if isinstance(data, dict) else str(data)
+                assert "pattern" in text
+                assert "callers_of" in text

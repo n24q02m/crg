@@ -119,14 +119,21 @@ class TestQueryTool:
         assert result["status"] == "ok"
 
     def test_query_missing_pattern(self):
-        result = query(action="query", target="foo")
-        assert "error" in result
-        assert "pattern" in result["error"]
+        with pytest.raises(ToolError, match="pattern"):
+            query(action="query", target="foo")
 
     def test_query_missing_target(self):
-        result = query(action="query", pattern="callers_of")
-        assert "error" in result
-        assert "target" in result["error"]
+        with pytest.raises(ToolError, match="target"):
+            query(action="query", pattern="callers_of")
+
+    @patch("crg.server.query_graph")
+    def test_query_error_status_raises_tool_error(self, mock_fn):
+        mock_fn.return_value = {
+            "status": "error",
+            "error": "Unknown pattern 'invalid'. Available: ['callers_of']",
+        }
+        with pytest.raises(ToolError, match="Unknown pattern 'invalid'"):
+            query(action="query", pattern="invalid", target="foo")
 
     @patch("crg.server.semantic_search_nodes")
     def test_search_action(self, mock_fn):
@@ -149,9 +156,8 @@ class TestQueryTool:
         assert result["status"] == "ok"
 
     def test_search_missing_query(self):
-        result = query(action="search")
-        assert "error" in result
-        assert "search_query" in result["error"]
+        with pytest.raises(ToolError, match="search_query"):
+            query(action="search")
 
     @patch("crg.server.get_impact_radius")
     def test_impact_action(self, mock_fn):
