@@ -491,3 +491,96 @@ def test_build_or_update_graph_unbuilt_repo_runs_full_build(tmp_path):
     assert result["status"] == "ok"
     assert result["build_type"] == "full"
     assert result["files_parsed"] >= 1
+
+
+class TestStatusAndDoctor:
+    def test_help_lists_status_and_doctor(self, capsys):
+        with patch.object(sys, "argv", ["crg", "--help"]):
+            assert main() == 0
+
+        out = capsys.readouterr().out
+        assert "\n    doctor " in out
+        assert "\n    status " in out
+
+    def test_status_uninitialized_and_built(self, tmp_path, monkeypatch, capsys):
+        (tmp_path / ".git").mkdir()
+        (tmp_path / "app.py").write_text("def hi():\n    return 1\n", encoding="utf-8")
+        cfg_dir = tmp_path / "cfg"
+        monkeypatch.setenv("CRG_CONFIG_DIR", str(cfg_dir))
+
+        with patch.object(
+            sys, "argv", ["crg", "status", "--repo-root", str(tmp_path), "--json"]
+        ):
+            assert main() == 0
+        payload = __import__("json").loads(capsys.readouterr().out)
+        assert payload["tool"] == "crg"
+        assert payload["config_exists"] is False
+        assert payload["db_exists"] is False
+
+        from crg.tools import build_or_update_graph
+
+        build_or_update_graph(full_rebuild=False, repo_root=str(tmp_path))
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "config.toml").write_text(
+            '[server]\nhost = "127.0.0.1"\n', encoding="utf-8"
+        )
+
+        with patch.object(sys, "argv", ["crg", "status", "--repo-root", str(tmp_path)]):
+            assert main() == 0
+        out = capsys.readouterr().out
+        assert "present" in out
+        assert "graph_db:" in out
+        assert "nodes," in out
+
+    def test_status_handles_corrupt_db_gracefully(self, tmp_path, monkeypatch, capsys):
+        from crg.incremental import get_db_path
+
+        (tmp_path / ".git").mkdir()
+        monkeypatch.setenv("CRG_CONFIG_DIR", str(tmp_path / "cfg"))
+        db_path = get_db_path(tmp_path)
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        db_path.write_text("not sqlite", encoding="utf-8")
+
+        with patch.object(sys, "argv", ["crg", "status", "--repo-root", str(tmp_path)]):
+            assert main() == 0
+        assert "unreadable" in capsys.readouterr().out
+
+    def test_doctor_warn_ok_and_fail_paths(self, tmp_path, monkeypatch, capsys):
+        from crg.incremental import get_db_path
+        from crg.tools import build_or_update_graph
+
+        (tmp_path / ".git").mkdir()
+        (tmp_path / "app.py").write_text("def hi():\n    return 1\n", encoding="utf-8")
+        cfg_dir = tmp_path / "cfg"
+        monkeypatch.setenv("CRG_CONFIG_DIR", str(cfg_dir))
+
+        # Uninitialized config & unbuilt graph -> warn status, exit 0
+        with patch.object(
+            sys, "argv", ["crg", "doctor", "--repo-root", str(tmp_path), "--json"]
+        ):
+            assert main() == 0
+        payload = __import__("json").loads(capsys.readouterr().out)
+        assert payload["tool"] == "crg"
+        assert payload["status"] == "warn"
+
+        # Built graph + valid config -> ok status, exit 0
+        build_or_update_graph(full_rebuild=False, repo_root=str(tmp_path))
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "config.toml").write_text(
+            '[server]\nhost = "127.0.0.1"\n', encoding="utf-8"
+        )
+        with patch.object(sys, "argv", ["crg", "doctor", "--repo-root", str(tmp_path)]):
+            assert main() == 0
+        out = capsys.readouterr().out
+        assert "doctor: ok" in out
+
+        # Corrupt config & corrupt DB -> fail status, exit 1
+        (cfg_dir / "config.toml").write_text("bad = [unclosed", encoding="utf-8")
+        db_path = get_db_path(tmp_path)
+        db_path.write_text("corrupt", encoding="utf-8")
+        with patch.object(
+            sys, "argv", ["crg", "doctor", "--repo-root", str(tmp_path), "--json"]
+        ):
+            assert main() == 1
+        fail_payload = __import__("json").loads(capsys.readouterr().out)
+        assert fail_payload["status"] == "fail"

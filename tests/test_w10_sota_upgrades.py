@@ -943,6 +943,107 @@ def test_crg_intra_repo_ts_aliases_python_exports_and_dispatch_cap(
         store.close()
 
 
+def test_crg_phase2_type_inferred_early_exit_and_bare_target_prefilter(
+    tmp_path: Path,
+) -> None:
+    from crg.graph import GraphStore
+    from crg.parser import EdgeInfo, NodeInfo
+    from crg.resolver.intra_repo import _phase2_type_inferred
+
+    # Repo without classes triggers early exit cleanly.
+    empty_db = tmp_path / "empty.db"
+    empty_store = GraphStore(empty_db)
+    try:
+        empty_store.upsert_node(
+            NodeInfo(
+                kind="Function",
+                name="fn",
+                file_path=str(tmp_path / "a.py"),
+                line_start=1,
+                line_end=2,
+                source_text="def fn(): pass",
+            )
+        )
+        empty_store.upsert_edge(
+            EdgeInfo(
+                "CALLS",
+                f"{tmp_path / 'a.py'}::fn",
+                "missing",
+                str(tmp_path / "a.py"),
+                2,
+            )
+        )
+        empty_store.commit()
+        assert _phase2_type_inferred(empty_store) == 0
+    finally:
+        empty_store.close()
+
+    # Repo with classes + many methods verifies exact bare-target & substring prefilter match.
+    db_path = tmp_path / "graph.db"
+    store = GraphStore(db_path)
+    try:
+        app_py = str(tmp_path / "svc.py")
+        store.upsert_node(
+            NodeInfo(
+                kind="Class",
+                name="Client",
+                file_path=app_py,
+                line_start=1,
+                line_end=10,
+            )
+        )
+        store.upsert_node(
+            NodeInfo(
+                kind="Function",
+                name="send",
+                file_path=app_py,
+                line_start=2,
+                line_end=3,
+                parent_name="Client",
+            )
+        )
+        store.upsert_node(
+            NodeInfo(
+                kind="Function",
+                name="handler",
+                file_path=app_py,
+                line_start=5,
+                line_end=9,
+                params="cli: Client",
+                source_text="def handler(cli: Client):\n    return cli.send()\n",
+            )
+        )
+        store.upsert_edge(
+            EdgeInfo(
+                "CALLS",
+                f"{app_py}::handler",
+                "send",
+                app_py,
+                6,
+                extra={"bare_unresolved_target": "send"},
+            )
+        )
+        store.upsert_edge(
+            EdgeInfo(
+                "CALLS",
+                f"{app_py}::handler",
+                "unused",
+                app_py,
+                7,
+                extra={"bare_unresolved_target": "unused"},
+            )
+        )
+        store.commit()
+        assert _phase2_type_inferred(store) == 1
+        row = store._conn.execute(
+            "SELECT target_qualified, resolution FROM edges WHERE line = 6"
+        ).fetchone()
+        assert row["target_qualified"] == f"{app_py}::Client.send"
+        assert row["resolution"] == "type_inferred"
+    finally:
+        store.close()
+
+
 def test_crg_scip_protobuf_wire_types_and_errors(tmp_path: Path) -> None:
     from crg.scip import (
         _decode_packed_int32,

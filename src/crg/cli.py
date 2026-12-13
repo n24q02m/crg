@@ -926,15 +926,223 @@ def _handle_watch(args: argparse.Namespace) -> int:
     return 0
 
 
+def _configure_status(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--repo-root",
+        default=None,
+        help="Repository root path (auto-detected if omitted)",
+    )
+    p.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit machine-readable JSON status",
+    )
+
+
+def _handle_status(args: argparse.Namespace) -> int:
+    import sqlite3
+    from pathlib import Path
+
+    from .config import crg_config_dir
+    from .incremental import find_project_root, get_db_path
+
+    cfg_dir = crg_config_dir()
+    cfg_file = cfg_dir / "config.toml"
+    root = find_project_root(Path(args.repo_root) if args.repo_root else None)
+    db_path = get_db_path(root)
+    db_exists = db_path.is_file()
+    db_size = db_path.stat().st_size if db_exists else 0
+
+    node_count: int | None = None
+    edge_count: int | None = None
+    if db_exists:
+        try:
+            conn = sqlite3.connect(str(db_path))
+            try:
+                node_count = int(
+                    conn.execute("SELECT COUNT(*) FROM nodes").fetchone()[0]
+                )
+                edge_count = int(
+                    conn.execute(
+                        "SELECT COUNT(*) FROM edges WHERE valid_to_sha IS NULL"
+                    ).fetchone()[0]
+                )
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            node_count = None
+            edge_count = None
+
+    payload: dict[str, Any] = {
+        "tool": "crg",
+        "version": _version(),
+        "config_dir": str(cfg_dir),
+        "config_file": str(cfg_file),
+        "config_exists": cfg_file.is_file(),
+        "repo_root": str(root),
+        "db_path": str(db_path),
+        "db_exists": db_exists,
+        "db_size_bytes": db_size,
+        "nodes": node_count,
+        "edges": edge_count,
+    }
+    if getattr(args, "json", False):
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
+    print(f"crg {payload['version']}")
+    print(
+        f"config: {cfg_file} ({'present' if cfg_file.is_file() else 'not initialized'})"
+    )
+    print(f"repo_root: {root}")
+    if db_exists:
+        counts = (
+            f"{node_count} nodes, {edge_count} edges"
+            if node_count is not None and edge_count is not None
+            else "unreadable"
+        )
+        print(f"graph_db: {db_path} ({db_size} bytes, {counts})")
+    else:
+        print(f"graph_db: {db_path} (not built)")
+    return 0
+
+
+def _configure_doctor(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--repo-root",
+        default=None,
+        help="Repository root path (auto-detected if omitted)",
+    )
+    p.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit machine-readable JSON diagnostics",
+    )
+
+
+def _doctor_checks(repo_root: str | None) -> list[dict[str, str]]:
+    import sqlite3
+    import sys
+    import tomllib
+    from pathlib import Path
+
+    from .config import crg_config_dir
+    from .incremental import find_project_root, get_db_path
+
+    checks: list[dict[str, str]] = []
+    py_ver = (
+        f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+    )
+    checks.append(
+        {
+            "name": "python",
+            "status": "ok" if sys.version_info >= (3, 11) else "fail",
+            "detail": f"Python {py_ver}",
+        }
+    )
+
+    try:
+        mem = sqlite3.connect(":memory:")
+        try:
+            mem.execute("CREATE VIRTUAL TABLE _fts_probe USING fts5(body)")
+        finally:
+            mem.close()
+        checks.append(
+            {
+                "name": "sqlite_fts5",
+                "status": "ok",
+                "detail": f"SQLite {sqlite3.sqlite_version} with FTS5",
+            }
+        )
+    except sqlite3.Error as exc:
+        checks.append({"name": "sqlite_fts5", "status": "fail", "detail": str(exc)})
+
+    try:
+        from .parser import SUPPORTED_LANGUAGES
+
+        checks.append(
+            {
+                "name": "tree_sitter",
+                "status": "ok" if SUPPORTED_LANGUAGES else "fail",
+                "detail": f"{len(SUPPORTED_LANGUAGES)} languages registered",
+            }
+        )
+    except Exception as exc:  # pragma: no cover - defensive import guard
+        checks.append({"name": "tree_sitter", "status": "fail", "detail": str(exc)})
+
+    cfg_file = crg_config_dir() / "config.toml"
+    if cfg_file.is_file():
+        try:
+            tomllib.loads(cfg_file.read_text(encoding="utf-8"))
+            checks.append({"name": "config", "status": "ok", "detail": str(cfg_file)})
+        except (OSError, tomllib.TOMLDecodeError) as exc:
+            checks.append(
+                {"name": "config", "status": "fail", "detail": f"{cfg_file}: {exc}"}
+            )
+    else:
+        checks.append(
+            {
+                "name": "config",
+                "status": "warn",
+                "detail": f"{cfg_file} not initialized (run `crg config init`)",
+            }
+        )
+
+    root = find_project_root(Path(repo_root) if repo_root else None)
+    db_path = get_db_path(root)
+    if db_path.is_file():
+        try:
+            conn = sqlite3.connect(str(db_path))
+            try:
+                conn.execute("SELECT 1 FROM nodes LIMIT 1").fetchall()
+            finally:
+                conn.close()
+            checks.append({"name": "graph_db", "status": "ok", "detail": str(db_path)})
+        except sqlite3.Error as exc:
+            checks.append(
+                {"name": "graph_db", "status": "fail", "detail": f"{db_path}: {exc}"}
+            )
+    else:
+        checks.append(
+            {
+                "name": "graph_db",
+                "status": "warn",
+                "detail": f"{db_path} not built yet (run `crg graph build`)",
+            }
+        )
+    return checks
+
+
+def _handle_doctor(args: argparse.Namespace) -> int:
+    checks = _doctor_checks(args.repo_root)
+    statuses = {c["status"] for c in checks}
+    overall = "fail" if "fail" in statuses else ("warn" if "warn" in statuses else "ok")
+    payload = {
+        "tool": "crg",
+        "version": _version(),
+        "status": overall,
+        "checks": checks,
+    }
+    if getattr(args, "json", False):
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        print(f"crg {payload['version']} doctor: {overall}")
+        for chk in checks:
+            print(f"[{chk['status'].upper()}] {chk['name']}: {chk['detail']}")
+    return 1 if overall == "fail" else 0
+
+
 #: One entry per leading positional argv[0]: (parser configurator, handler).
 _SUBCOMMANDS: dict[str, tuple[_ConfigureParser, _Handler]] = {
     "config": (_configure_config, _handle_config),
     "db": (_configure_db, _handle_db_path),
+    "doctor": (_configure_doctor, _handle_doctor),
     "graph": (_configure_graph, _handle_graph),
     "query": (_configure_query, _handle_query),
     "review": (_configure_review, _handle_review),
     "security": (_configure_security, _handle_security),
     "server": (_configure_server, _handle_server_start),
+    "status": (_configure_status, _handle_status),
     "token": (_configure_token, _handle_token_hash),
     "watch": (_configure_watch, _handle_watch),
 }

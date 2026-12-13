@@ -426,6 +426,9 @@ def _phase2_type_inferred(store: GraphStore) -> int:
             if row["source_text"]:
                 node_sources[qn] = str(row["source_text"])
 
+    if not class_methods:
+        return 0
+
     updates: list[tuple[str, float, str, int]] = []
     for row in store._conn.execute(
         "SELECT id, repo_id, source_qualified, target_qualified, extra FROM edges "
@@ -462,13 +465,17 @@ def _phase2_type_inferred(store: GraphStore) -> int:
                         break
             elif caller_src:
                 for recv, cls_name in env.items():
+                    cand_qn = class_methods.get((rid, cls_name), {}).get(cand)
+                    if not cand_qn:
+                        continue
+                    if f"{recv}.{cand}" not in caller_src:
+                        continue
                     if re.search(
                         rf"\b{re.escape(recv)}\.{re.escape(cand)}\s*\(",
                         caller_src,
                     ):
-                        resolved_qn = class_methods.get((rid, cls_name), {}).get(cand)
-                        if resolved_qn:
-                            break
+                        resolved_qn = cand_qn
+                        break
                 if resolved_qn:
                     break
         if resolved_qn and resolved_qn in valid_qns:
