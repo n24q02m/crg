@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v3.39.3-beta.1 (2026-12-13)
+
+### Bug Fixes
+
+- Raise ToolError on invalid query inputs and errors
+  ([#1356](https://github.com/n24q02m/crg/pull/1356),
+  [`0ba90d9`](https://github.com/n24q02m/crg/commit/0ba90d936d52419284ed9511089525c2126c7a79))
+
+
 ## v3.39.2 (2026-12-11)
 
 
