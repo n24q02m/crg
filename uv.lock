@@ -715,7 +715,7 @@ wheels = [
 
 [[package]]
 name = "fastretrieval"
-version = "1.18.0"
+version = "1.18.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "huggingface-hub" },
@@ -726,9 +726,9 @@ dependencies = [
     { name = "tokenizers" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/18/4f/f9cc59f63112bb7a289057d44038bb5bc050c06b9adc3cb7c3226b463e75/fastretrieval-1.18.0.tar.gz", hash = "sha256:0324effefef3d7d65e4ba0db804df83ca0e0a6e11c738272a4812256e35dc169", size = 489805, upload-time = "2026-12-06T15:32:53.626Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d1/0e/d326bbfe3cc830a2b2ab0e199d512a7355f726c430b30b8b16bcff923570/fastretrieval-1.18.3.tar.gz", hash = "sha256:af18b7ace21b8872168f2e12fa658cab6a63b50915d5684b360b4fece9980b5b", size = 493877, upload-time = "2026-12-13T12:56:51.028Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7d/7a/66a55fcc9e2287e46766de4ac0168340c8ec141136ba28bc0ee694725633/fastretrieval-1.18.0-py3-none-any.whl", hash = "sha256:9424520d9a87b5d20cbd93e5f91a77a55414c37bbd6f91f2a63761cd09f11b91", size = 160657, upload-time = "2026-12-06T15:32:52.134Z" },
+    { url = "https://files.pythonhosted.org/packages/7b/18/1a88aaab1f899db4839e3950cad8f7a833a970df1b7b114d646ca0528a07/fastretrieval-1.18.3-py3-none-any.whl", hash = "sha256:20e68b6ff1e6d3b54abd197b1bc75b346fda98d8552e4f91e619bf781d166008", size = 161850, upload-time = "2026-12-13T12:56:49.108Z" },
 ]
 
 [[package]]
@@ -1183,10 +1183,10 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.20.1,<2" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "fastmcp", extras = ["tasks"], specifier = ">=4.2.7,<5" },
-    { name = "fastretrieval", specifier = ">=1.18.0,<2" },
+    { name = "fastretrieval", specifier = ">=1.18.3,<2" },
     { name = "httpx" },
     { name = "mcp", specifier = ">=2.3.0,<3" },
-    { name = "n24q02m-hull", specifier = ">=0.15.0,<0.16" },
+    { name = "n24q02m-hull", specifier = ">=0.15.2,<0.16" },
     { name = "networkx", marker = "python_full_version < '3.12'", specifier = ">=3.4,<4" },
     { name = "networkx", marker = "python_full_version >= '3.12'", specifier = ">=3.7,<4" },
     { name = "protobuf", specifier = ">=7.36.2" },
@@ -1211,7 +1211,7 @@ dev = [
 
 [[package]]
 name = "n24q02m-hull"
-version = "0.15.0"
+version = "0.15.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
@@ -1223,9 +1223,9 @@ dependencies = [
     { name = "starlette" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fc/28/ff42153ccbb3f8038903aa41a67743efdea4ec274022c5db743157d527ca/n24q02m_hull-0.15.0.tar.gz", hash = "sha256:711324511cf8c2da7c7a68d47671c45788316c50f7b9255c0c1506911e2f2b98", size = 1092049, upload-time = "2026-12-07T11:09:42.121Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3b/e0/1196326bba8452ced36216c9ef4e801a9b8ba38d745e0ff80fc86e9e8ecd/n24q02m_hull-0.15.2.tar.gz", hash = "sha256:041883badd4e5746aef07e90e3aec4f99f99df799163e3da6bca07377306740a", size = 1093546, upload-time = "2026-12-13T15:28:42.888Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c3/1f/cdc354a407d2af673732d63aa9a87ae1efba42f4bf80f238997e27a1cc27/n24q02m_hull-0.15.0-py3-none-any.whl", hash = "sha256:1d4d4ad638e7d33e4a692660f16c54308542031443478e04e9e91b697fcdb288", size = 256094, upload-time = "2026-12-07T11:09:40.737Z" },
+    { url = "https://files.pythonhosted.org/packages/cf/82/d8211b3d5ebdb92c5a6ceb9652ebdf1ef081908b4b19a6511004e63e1957/n24q02m_hull-0.15.2-py3-none-any.whl", hash = "sha256:30c3910bfbdad70f2110895a5b7b2d31c13c64d4e2a4810ec091a700ed15c9e7", size = 256097, upload-time = "2026-12-13T15:28:41.385Z" },
 ]
 
 [[package]]
