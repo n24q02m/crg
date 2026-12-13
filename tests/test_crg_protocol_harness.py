@@ -190,7 +190,7 @@ async def test_mcp_protocol_and_cli_parity(repo_fixture: Path):
                 if result.get("file_path")
             )
 
-            # Explicit structured error path: oversized target is rejected.
+            # Explicit MCP error path: oversized target raises ToolError (isError=True).
             res_error = await session.call_tool(
                 "query",
                 {
@@ -200,9 +200,9 @@ async def test_mcp_protocol_and_cli_parity(repo_fixture: Path):
                     "repo_root": repo_str,
                 },
             )
-            error_payload = _json_payload(res_error.content[0])
-            assert error_payload["status"] == "error"
-            assert "1000" in error_payload["error"]
+            assert res_error.isError is True
+            assert isinstance(res_error.content[0], TextContent)
+            assert "1000" in res_error.content[0].text
 
             # 5. query(action="search", search_query="authenticate_user")
             res_search = await session.call_tool(

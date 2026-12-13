@@ -444,22 +444,23 @@ def query(
     match action:
         case "query":
             if not pattern:
-                return {
-                    "error": "pattern is required for query action",
-                    "valid_patterns": [
-                        "callers_of",
-                        "callees_of",
-                        "imports_of",
-                        "importers_of",
-                        "children_of",
-                        "tests_for",
-                        "inheritors_of",
-                        "file_summary",
-                    ],
-                }
+                valid_patterns = [
+                    "callers_of",
+                    "callees_of",
+                    "imports_of",
+                    "importers_of",
+                    "children_of",
+                    "tests_for",
+                    "inheritors_of",
+                    "file_summary",
+                ]
+                raise ToolError(
+                    "pattern is required for query action. "
+                    f"Valid valid_patterns: {', '.join(valid_patterns)}"
+                )
             if not target:
-                return {"error": "target is required for query action"}
-            return query_graph(
+                raise ToolError("target is required for query action")
+            result = query_graph(
                 pattern=pattern,
                 target=target,
                 repo_root=repo_root,
@@ -467,9 +468,12 @@ def query(
                 repo=repo,
                 as_of=as_of,
             )
+            if isinstance(result, dict) and result.get("status") == "error":
+                raise ToolError(result.get("error", "query action failed"))
+            return result
         case "search":
             if not search_query:
-                return {"error": "search_query is required for search action"}
+                raise ToolError("search_query is required for search action")
             return semantic_search_nodes(
                 query=search_query,
                 kind=kind,
