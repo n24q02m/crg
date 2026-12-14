@@ -72,7 +72,7 @@ jobs:
       # learn the version it WOULD publish, so the PyPI-collision guard below can fire
       # BEFORE the real run creates a git tag or GitHub Release. Same action + SHA and
       # same prerelease inputs as the real step, run against the same untouched checkout.
-      - uses: n24q02m/better-semantic-release@94a148d7ec3a20b957f228eaf53c186d61e3c4a3 # v1.16.0
+      - uses: n24q02m/better-semantic-release@162ec2fd69aacfe548bdfb62c0a37a1b764c433e # v1.16.1
         id: dryrun
         if: inputs.publish_existing_tag == ''
         with:
@@ -142,7 +142,7 @@ jobs:
       # Tag only. GitHub refuses new assets on an immutable release once it is
       # published, so the release is created below as a draft, release-lock uploads
       # into the draft and finalize-release publishes it after the last asset.
-      - uses: n24q02m/better-semantic-release@94a148d7ec3a20b957f228eaf53c186d61e3c4a3 # v1.16.0
+      - uses: n24q02m/better-semantic-release@162ec2fd69aacfe548bdfb62c0a37a1b764c433e # v1.16.1
         id: release
         if: inputs.publish_existing_tag == ''
         with:
@@ -250,7 +250,7 @@ jobs:
         with:
           ref: ${{ needs.release.outputs.tag }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - name: Set up Socket Firewall
@@ -301,7 +301,7 @@ jobs:
         with:
           ref: ${{ inputs.publish_existing_tag || needs.release.outputs.tag }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - name: Set up Socket Firewall
@@ -380,7 +380,7 @@ jobs:
         with:
           ref: ${{ needs.release.outputs.tag }}
           persist-credentials: false
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - name: Set up Socket Firewall
