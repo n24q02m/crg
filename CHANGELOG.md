@@ -2,6 +2,43 @@
 
 <!-- version list -->
 
+## v3.41.0-beta.1 (2026-12-18)
+
+### Bug Fixes
+
+- Update fastmcp>=4.2.8, protobuf, ruff, codeql v4.39.6, remove exclude-newer override
+  ([#1371](https://github.com/n24q02m/crg/pull/1371),
+  [`ee69a6a`](https://github.com/n24q02m/crg/commit/ee69a6a0524fb61a629012d0e82476962afd857b))
+
+- **deps**: Ignore legacy/ shim packages in renovate
+  ([#1363](https://github.com/n24q02m/crg/pull/1363),
+  [`3fbf532`](https://github.com/n24q02m/crg/commit/3fbf5322798bbe1df556b4f364e3c90a29d77a25))
+
+- **deps**: Lock file maintenance ([#1370](https://github.com/n24q02m/crg/pull/1370),
+  [`bb31c03`](https://github.com/n24q02m/crg/commit/bb31c0325094b6d7d7c5f48b3bcbf352f7ac1282))
+
+- **deps**: Update fastretrieval to >=1.18.4,<2 ([#1365](https://github.com/n24q02m/crg/pull/1365),
+  [`ea6afbe`](https://github.com/n24q02m/crg/commit/ea6afbe397b4f19dd85de7f5e128892c2072753f))
+
+- **deps**: Update patch dependencies ([#1360](https://github.com/n24q02m/crg/pull/1360),
+  [`c48702c`](https://github.com/n24q02m/crg/commit/c48702c07de6db80897d3a809d75b351192d1011))
+
+- **deps**: Update SocketDev/action action to v1.4.0
+  ([#1369](https://github.com/n24q02m/crg/pull/1369),
+  [`875d527`](https://github.com/n24q02m/crg/commit/875d52763b60f7016b0d1f95bce6be6015928de8))
+
+- **deps**: Update ty to v1.2.0 ([#1362](https://github.com/n24q02m/crg/pull/1362),
+  [`011a466`](https://github.com/n24q02m/crg/commit/011a466cf2fbcdbcaef9620e200e16b1cebed5af))
+
+- **deps**: Update ty to v1.3.0 ([#1366](https://github.com/n24q02m/crg/pull/1366),
+  [`56c104e`](https://github.com/n24q02m/crg/commit/56c104e25103f4d16a2f3fa911d9148140245c29))
+
+### Features
+
+- Sync coderabbit config ([#1364](https://github.com/n24q02m/crg/pull/1364),
+  [`04a0153`](https://github.com/n24q02m/crg/commit/04a015367a35107bfb7c000e3a1b2cffdb68202c))
+
+
 ## v3.40.0 (2026-12-13)
 
 
