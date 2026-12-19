@@ -72,6 +72,7 @@ v2.0 adds temporal columns (`valid_from_sha` / `valid_to_sha` on every node + ed
 - [Trust model](#trust-model)
 - [Migration & changelog](#migration--changelog)
 - [Documentation](#documentation)
+- [Sponsors & Commercial Support](#sponsors--commercial-support)
 - [License](#license)
 
 ## Install
@@ -659,6 +660,12 @@ Full docs at
 - [Multi-user setup](https://docs.n24q02m.com/plugins/get-started/multi-user/) -- per-JWT-sub credential model
 
 Use the `help` tool from any MCP client for inline per-tool reference.
+
+## Sponsors & Commercial Support
+
+This project is open source under the Apache-2.0 license and free to use. If it saves your team time, consider backing ongoing maintenance via [GitHub Sponsors](https://github.com/sponsors/n24q02m) ($5, $25, $100 monthly, or custom amount).
+
+Need custom MCP integration, self-hosted hardening, or scoped commercial support across `crg`, `email`, `notion`, `wet`, and `skret`? See [Sponsors & Support](https://docs.n24q02m.com/support/) or email [contact@n24q02m.com](mailto:contact@n24q02m.com).
 
 ## License
 
