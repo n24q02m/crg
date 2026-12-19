@@ -4,7 +4,7 @@ version = "3.31.1"
 description = "Renamed to n24q02m-crg. Transitional stub that installs n24q02m-crg."
 readme = "README.md"
 license = { text = "Apache-2.0" }
-authors = [{ name = "n24q02m", email = "quangminh2422004@gmail.com" }]
+authors = [{ name = "n24q02m", email = "contact@n24q02m.com" }]
 classifiers = [
     "Development Status :: 7 - Inactive",
     "Intended Audience :: Developers",
