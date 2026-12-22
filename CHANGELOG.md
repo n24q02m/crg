@@ -2,6 +2,39 @@
 
 <!-- version list -->
 
+## v3.42.0-beta.1 (2026-12-22)
+
+### Bug Fixes
+
+- Disable SocketDev/action shims on v1.4.0 ([#1378](https://github.com/n24q02m/crg/pull/1378),
+  [`569e96e`](https://github.com/n24q02m/crg/commit/569e96e53962e263c2a72fc295cdd2e2ffab6ef3))
+
+- Replace personal email with public contact address
+  ([#1372](https://github.com/n24q02m/crg/pull/1372),
+  [`a4723e6`](https://github.com/n24q02m/crg/commit/a4723e62981cd0009a659bdc442cc9c21e77bb4e))
+
+- **deps**: Lock file maintenance ([#1376](https://github.com/n24q02m/crg/pull/1376),
+  [`70cfa02`](https://github.com/n24q02m/crg/commit/70cfa0211f1af7b51cbe86f295fbd951498602c8))
+
+- **deps**: Update patch dependencies ([#1374](https://github.com/n24q02m/crg/pull/1374),
+  [`2f58c77`](https://github.com/n24q02m/crg/commit/2f58c77b2bdbb8eb50a967dda6bfc9856c4c9d9d))
+
+- **deps**: Update ty to v1.4.0 ([#1375](https://github.com/n24q02m/crg/pull/1375),
+  [`b13d19e`](https://github.com/n24q02m/crg/commit/b13d19e0bc4cd5346ea3a7157897600a60f5f003))
+
+### Documentation
+
+- Align commercial support pricing in README with docs.n24q02m.com/support
+  ([#1377](https://github.com/n24q02m/crg/pull/1377),
+  [`f4f7f7e`](https://github.com/n24q02m/crg/commit/f4f7f7ee9b4d1f4b00062d1f2f2ab96d67b6fa08))
+
+### Features
+
+- Add GitHub Sponsors tiers and commercial support CTA
+  ([#1373](https://github.com/n24q02m/crg/pull/1373),
+  [`7045b5a`](https://github.com/n24q02m/crg/commit/7045b5ad6ce8ee33cc055b2caa0b66735cf64507))
+
+
 ## v3.41.0 (2026-12-18)
 
 
