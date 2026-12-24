@@ -22,13 +22,13 @@ classifiers = [
 ]
 dependencies = [
     "mcp>=2.3.0,<3",
-    "fastmcp[tasks]>=4.2.9,<5",
+    "fastmcp[tasks]>=4.2.10,<5",
     "tree-sitter>=0.27.0,<1",
     "tree-sitter-language-pack>=1.29.0,<2",
     "networkx>=3.4,<4; python_version < '3.12'",
     "networkx>=3.7,<4; python_version >= '3.12'",
     "watchdog>=7.1.1,<8",
-    "fastretrieval>=1.18.5,<2",
+    "fastretrieval>=1.19.0,<2",
     "httpx",
     "pydantic-settings",
     # De-hosted shared core: token auth (3 modes), per-task model cells

@@ -1189,8 +1189,8 @@ dev = [
 requires-dist = [
     { name = "alembic", specifier = ">=1.20.1,<2" },
     { name = "defusedxml", specifier = ">=0.7.1" },
-    { name = "fastmcp", extras = ["tasks"], specifier = ">=4.2.9,<5" },
-    { name = "fastretrieval", specifier = ">=1.18.5,<2" },
+    { name = "fastmcp", extras = ["tasks"], specifier = ">=4.2.10,<5" },
+    { name = "fastretrieval", specifier = ">=1.19.0,<2" },
     { name = "httpx" },
     { name = "mcp", specifier = ">=2.3.0,<3" },
     { name = "n24q02m-hull", specifier = ">=0.15.3,<0.16" },
