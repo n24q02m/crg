@@ -55,7 +55,7 @@ dev = [
     "pytest-asyncio==1.5.0",
     "pytest-cov",
     "pytest-timeout",
-    "ruff==0.17.7",
+    "ruff==0.17.8",
     "syrupy",
     "ty==1.4.0",
 ]
