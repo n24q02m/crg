@@ -1193,7 +1193,7 @@ requires-dist = [
     { name = "fastretrieval", specifier = ">=1.19.0,<2" },
     { name = "httpx" },
     { name = "mcp", specifier = ">=2.3.0,<3" },
-    { name = "n24q02m-hull", specifier = ">=0.15.3,<0.16" },
+    { name = "n24q02m-hull", specifier = ">=0.16.0,<0.17" },
     { name = "networkx", marker = "python_full_version < '3.12'", specifier = ">=3.4,<4" },
     { name = "networkx", marker = "python_full_version >= '3.12'", specifier = ">=3.7,<4" },
     { name = "protobuf", specifier = ">=7.37.0" },
@@ -1218,7 +1218,7 @@ dev = [
 
 [[package]]
 name = "n24q02m-hull"
-version = "0.15.3"
+version = "0.16.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
@@ -1230,9 +1230,9 @@ dependencies = [
     { name = "starlette" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1c/19/0481afd0dd9d15a7ec23551e19d38ab79f6732412f21725b2d003890860d/n24q02m_hull-0.15.3.tar.gz", hash = "sha256:147e798937b891bb2f818094cc1c4d7de38e340cb8fe29e82125b83d48071585", size = 1094161, upload-time = "2026-12-18T16:29:17.57Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/78/da/3b1868b9bea853ebbb0527d12aafb169ab54d3151053024fc193be7895cd/n24q02m_hull-0.16.0.tar.gz", hash = "sha256:06da4fd92e461dfa66cff60d7295ed701958b3aac455b2c75b2209a5b8de2c2e", size = 1095343, upload-time = "2026-12-22T07:47:44.848Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a5/72/95cac3df44e5893b84b71092d35432354cd5db6258f9fb3e9af86427e011/n24q02m_hull-0.15.3-py3-none-any.whl", hash = "sha256:d93a6a89cb5e2991dc4895572c16ecb6143ba8c31b0a4807d3722c600c488f7a", size = 256162, upload-time = "2026-12-18T16:29:15.941Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/49/bfc330b5b1bf81215da037170cc1aa5a448230bb905360f1310d23e7ed04/n24q02m_hull-0.16.0-py3-none-any.whl", hash = "sha256:9ba6b908383790128a3520861b8ce3eb937e796d0c3329ab67217ffdf9f051fc", size = 256427, upload-time = "2026-12-22T07:47:43.333Z" },
 ]
 
 [[package]]
