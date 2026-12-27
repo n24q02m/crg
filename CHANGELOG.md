@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v3.42.1-beta.2 (2026-12-27)
+
+### Bug Fixes
+
+- **deps**: Update patch dependencies ([#1388](https://github.com/n24q02m/crg/pull/1388),
+  [`6603342`](https://github.com/n24q02m/crg/commit/66033427044715d88fc97f1c4102e419a812e154))
+
+
 ## v3.42.1-beta.1 (2026-12-27)
 
 ### Bug Fixes
