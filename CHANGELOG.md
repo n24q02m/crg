@@ -2,6 +2,39 @@
 
 <!-- version list -->
 
+## v3.42.1-beta.1 (2026-12-27)
+
+### Bug Fixes
+
+- **deps**: Lock file maintenance ([#1390](https://github.com/n24q02m/crg/pull/1390),
+  [`1ced483`](https://github.com/n24q02m/crg/commit/1ced483da579bd9714a09f2026da31a4d3cf7c74))
+
+- **deps**: Lock file maintenance ([#1389](https://github.com/n24q02m/crg/pull/1389),
+  [`dea6e2d`](https://github.com/n24q02m/crg/commit/dea6e2d812fd2954da5df8cb8ebe916c0e96e545))
+
+- **deps**: Lock file maintenance ([#1386](https://github.com/n24q02m/crg/pull/1386),
+  [`562ef0c`](https://github.com/n24q02m/crg/commit/562ef0cbe2d1f243a57ca7688e98d9a9f882be23))
+
+- **deps**: Lock file maintenance ([#1383](https://github.com/n24q02m/crg/pull/1383),
+  [`5cfb4da`](https://github.com/n24q02m/crg/commit/5cfb4dadb4e338fc3f7e303cc2efb0a8dac81aeb))
+
+- **deps**: Update minor dependencies ([#1382](https://github.com/n24q02m/crg/pull/1382),
+  [`842bd0e`](https://github.com/n24q02m/crg/commit/842bd0eebb37be7c8347ccf7d81a95c949f31617))
+
+- **deps**: Update patch dependencies ([#1381](https://github.com/n24q02m/crg/pull/1381),
+  [`bc76a8e`](https://github.com/n24q02m/crg/commit/bc76a8efe492d09a807dac465edd311dfce79565))
+
+- **deps**: Update python:3.13-slim-bookworm Docker digest to e7eb637
+  ([#1387](https://github.com/n24q02m/crg/pull/1387),
+  [`13ff9c5`](https://github.com/n24q02m/crg/commit/13ff9c58755fb9e080206fefdf367c6391a8434c))
+
+- **deps**: Update ruff to v0.17.8 ([#1384](https://github.com/n24q02m/crg/pull/1384),
+  [`0b93a9a`](https://github.com/n24q02m/crg/commit/0b93a9a44d8190fca7635229b652fb7305fa0f54))
+
+- **deps**: Update ty to v1.5.0 ([#1385](https://github.com/n24q02m/crg/pull/1385),
+  [`0f99b78`](https://github.com/n24q02m/crg/commit/0f99b787857bad39e2ea0f1bf57ed0309158da49))
+
+
 ## v3.42.0 (2026-12-22)
 
 
