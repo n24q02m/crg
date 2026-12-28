@@ -59,13 +59,13 @@ DEFAULT_IGNORE_PATTERNS = [
 
 def find_repo_root(start: Path | None = None) -> Path | None:
     """Walk up from start to find the nearest .git directory."""
-    current = start or Path.cwd()
+    current = (start or Path.cwd()).resolve()
     while current != current.parent:
         if (current / ".git").exists():
-            return current
+            return current.resolve()
         current = current.parent
     if (current / ".git").exists():
-        return current
+        return current.resolve()
     return None
 
 
@@ -73,8 +73,8 @@ def find_project_root(start: Path | None = None) -> Path:
     """Find the project root: git repo root if available, otherwise cwd."""
     root = find_repo_root(start)
     if root:
-        return root
-    return start or Path.cwd()
+        return root.resolve()
+    return (start or Path.cwd()).resolve()
 
 
 def get_db_path(repo_root: Path) -> Path:

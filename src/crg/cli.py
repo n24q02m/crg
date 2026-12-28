@@ -1092,7 +1092,8 @@ def _doctor_checks(repo_root: str | None) -> list[dict[str, str]]:
     db_path = get_db_path(root)
     if db_path.is_file():
         try:
-            conn = sqlite3.connect(str(db_path))
+            ro_uri = f"{db_path.resolve().as_uri()}?mode=ro"
+            conn = sqlite3.connect(ro_uri, uri=True, timeout=2.0)
             try:
                 conn.execute("SELECT 1 FROM nodes LIMIT 1").fetchall()
             finally:

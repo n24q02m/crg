@@ -584,3 +584,33 @@ class TestStatusAndDoctor:
             assert main() == 1
         fail_payload = __import__("json").loads(capsys.readouterr().out)
         assert fail_payload["status"] == "fail"
+
+    def test_doctor_opens_graph_db_read_only_with_short_timeout(
+        self, tmp_path, monkeypatch
+    ):
+        import sqlite3
+
+        from crg.cli import _doctor_checks
+        from crg.incremental import get_db_path
+
+        (tmp_path / ".git").mkdir()
+        db_path = get_db_path(tmp_path)
+        db_path.write_bytes(b"placeholder")
+        monkeypatch.setenv("CRG_CONFIG_DIR", str(tmp_path / "cfg"))
+
+        seen: list[tuple[tuple, dict]] = []
+        real_connect = sqlite3.connect
+
+        def spy_connect(*args, **kwargs):
+            seen.append((args, kwargs))
+            return real_connect(*args, **kwargs)
+
+        monkeypatch.setattr(sqlite3, "connect", spy_connect)
+        _doctor_checks(str(tmp_path))
+
+        db_calls = [c for c in seen if c[0] and str(c[0][0]) != ":memory:"]
+        assert len(db_calls) == 1
+        args, kwargs = db_calls[0]
+        assert str(args[0]).endswith("?mode=ro")
+        assert kwargs.get("uri") is True
+        assert kwargs.get("timeout", 999) <= 2.0

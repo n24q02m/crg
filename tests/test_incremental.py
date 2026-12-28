@@ -41,12 +41,23 @@ class TestFindRepoRoot:
 class TestFindProjectRoot:
     def test_returns_git_root(self, tmp_path):
         (tmp_path / ".git").mkdir()
-        assert find_project_root(tmp_path) == tmp_path
+        assert find_project_root(tmp_path) == tmp_path.resolve()
 
     def test_falls_back_to_start(self, tmp_path):
         sub = tmp_path / "no_git"
         sub.mkdir()
-        assert find_project_root(sub) == sub
+        assert find_project_root(sub) == sub.resolve()
+
+    def test_resolves_short_or_relative_path(self, tmp_path, monkeypatch):
+        repo = tmp_path / "long_repo_name"
+        (repo / ".git").mkdir(parents=True)
+        sub = repo / "nested"
+        sub.mkdir()
+        monkeypatch.chdir(sub)
+        from pathlib import Path
+
+        assert find_repo_root(Path(".")) == repo.resolve()
+        assert find_project_root(Path(".")) == repo.resolve()
 
 
 class TestGetDbPath:
