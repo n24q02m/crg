@@ -1153,7 +1153,7 @@ wheels = [
 
 [[package]]
 name = "n24q02m-crg"
-version = "3.42.1"
+version = "3.43.0b1"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },

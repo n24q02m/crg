@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v3.43.0-beta.1 (2026-12-28)
+
+### Features
+
+- **perf,eval**: Add full_build phase timings, hoist repo_root.resolve, and add retrieval eval
+  harness ([#1391](https://github.com/n24q02m/crg/pull/1391),
+  [`02b83e3`](https://github.com/n24q02m/crg/commit/02b83e312e185a0e61426e6243bd41d63c960263))
+
+
 ## v3.42.1 (2026-12-27)
 
 
