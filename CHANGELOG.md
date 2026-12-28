@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v3.43.1-beta.1 (2026-12-28)
+
+### Bug Fixes
+
+- **windows**: Resolve canonical repo root and open doctor db read-only
+  ([#1392](https://github.com/n24q02m/crg/pull/1392),
+  [`3c55245`](https://github.com/n24q02m/crg/commit/3c552453e43de191ccad90f54dbbc1e94c44477d))
+
+
 ## v3.43.0 (2026-12-28)
 
 
