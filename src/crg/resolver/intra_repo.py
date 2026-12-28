@@ -60,11 +60,21 @@ def _safe_extra(raw: str | None) -> dict[str, object]:
         return {}
 
 
-def _posix_rel(file_path: str, repo_root: Path | None) -> str:
+def _posix_rel(
+    file_path: str,
+    repo_root: Path | None,
+    *,
+    repo_root_resolved: Path | None = None,
+) -> str:
     p = Path(file_path)
-    if repo_root is not None:
+    root = (
+        repo_root_resolved
+        if repo_root_resolved is not None
+        else (repo_root.resolve() if repo_root is not None else None)
+    )
+    if root is not None:
         try:
-            return p.resolve().relative_to(repo_root.resolve()).as_posix()
+            return p.resolve().relative_to(root).as_posix()
         except ValueError:
             pass
     return p.as_posix()
@@ -266,12 +276,14 @@ def _phase1_import_traced(
     file_repo: dict[str, str | None] = {}
     file_rel: dict[str, str] = {}
 
+    repo_root_resolved = repo_root.resolve() if repo_root is not None else None
+
     for row in store._conn.execute(
         "SELECT repo_id, file_path FROM nodes WHERE kind = 'File' AND valid_to_sha IS NULL"
     ):
         fp = str(row["file_path"])
         rid = row["repo_id"]
-        rel = _posix_rel(fp, repo_root)
+        rel = _posix_rel(fp, repo_root, repo_root_resolved=repo_root_resolved)
         file_repo[fp] = rid
         file_rel[fp] = rel
         for mk in _module_keys_for_rel(rel):
@@ -302,7 +314,10 @@ def _phase1_import_traced(
     ) -> str | None:
         if (rid, mod_spec) in module_to_file:
             return module_to_file[(rid, mod_spec)]
-        rel = file_rel.get(importer_fp, _posix_rel(importer_fp, repo_root))
+        rel = file_rel.get(
+            importer_fp,
+            _posix_rel(importer_fp, repo_root, repo_root_resolved=repo_root_resolved),
+        )
         for cand in _resolve_ts_spec(rel, mod_spec, ts_paths):
             for mk in _module_keys_for_rel(cand):
                 if (rid, mk) in module_to_file:

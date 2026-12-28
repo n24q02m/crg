@@ -312,6 +312,7 @@ def collect_all_files(repo_root: Path) -> list[str]:
     ignore_patterns = _load_ignore_patterns(repo_root)
     parser = CodeParser()
     files = []
+    repo_root_resolved = repo_root.resolve()
 
     # Prefer git ls-files for tracked files
     tracked = get_all_tracked_files(repo_root)
@@ -328,7 +329,7 @@ def collect_all_files(repo_root: Path) -> list[str]:
             continue
         full_path_raw = repo_root / rel_path
         full_path = full_path_raw.resolve()
-        if not full_path.is_relative_to(repo_root.resolve()):
+        if not full_path.is_relative_to(repo_root_resolved):
             continue
         if not full_path.is_file():
             continue
@@ -375,24 +376,34 @@ def full_build(repo_root: Path, store: GraphStore) -> dict:
     """Full rebuild of the entire graph."""
     from .federation import RepoRegistry
 
+    t_total_start = time.perf_counter()
+    phase_timings_ms: dict[str, float] = {}
+    repo_root_resolved = repo_root.resolve()
+
     registry = RepoRegistry(store)
     parser = CodeParser()
+
+    t0 = time.perf_counter()
     files = collect_all_files(repo_root)
+    phase_timings_ms["discovery"] = round((time.perf_counter() - t0) * 1000.0, 3)
 
     # Purge stale data from files no longer on disk
+    t0 = time.perf_counter()
     existing_files = set(store.get_all_files())
     current_abs = {str(repo_root / f) for f in files}
     for stale in existing_files - current_abs:
         store.remove_file_data(stale)
+    phase_timings_ms["stale_purge"] = round((time.perf_counter() - t0) * 1000.0, 3)
 
     total_nodes = 0
     total_edges = 0
     errors = []
     file_count = len(files)
 
+    t0 = time.perf_counter()
     for i, rel_path in enumerate(files, 1):
         full_path = (repo_root / rel_path).resolve()
-        if not full_path.is_relative_to(repo_root.resolve()):
+        if not full_path.is_relative_to(repo_root_resolved):
             continue
         try:
             n_nodes, n_edges = _update_single_file(
@@ -411,21 +422,48 @@ def full_build(repo_root: Path, store: GraphStore) -> dict:
             errors.append({"file": rel_path, "error": str(e)})
         if i % 50 == 0 or i == file_count:
             logger.info("Progress: %d/%d files parsed", i, file_count)
+    phase_timings_ms["parse"] = round((time.perf_counter() - t0) * 1000.0, 3)
 
+    t0 = time.perf_counter()
     php_calls = store.resolve_php_calls()
+    phase_timings_ms["resolve_php_calls"] = round(
+        (time.perf_counter() - t0) * 1000.0, 3
+    )
+
+    t0 = time.perf_counter()
     bare_calls = store.resolve_bare_calls()
+    phase_timings_ms["resolve_bare_calls"] = round(
+        (time.perf_counter() - t0) * 1000.0, 3
+    )
+
     from .git_mining import mine_co_changes
     from .resolver.intra_repo import resolve_intra_repo_calls
 
+    t0 = time.perf_counter()
     intra_repo = resolve_intra_repo_calls(store, repo_root)
+    phase_timings_ms["resolve_intra_repo"] = round(
+        (time.perf_counter() - t0) * 1000.0, 3
+    )
+
+    t0 = time.perf_counter()
     co_changes = mine_co_changes(repo_root, store)
+    phase_timings_ms["mine_co_changes"] = round((time.perf_counter() - t0) * 1000.0, 3)
+
+    t0 = time.perf_counter()
     http_endpoints = link_http_endpoints(store)
+    phase_timings_ms["link_http_endpoints"] = round(
+        (time.perf_counter() - t0) * 1000.0, 3
+    )
+
+    t0 = time.perf_counter()
     store.set_metadata("last_updated", time.strftime("%Y-%m-%dT%H:%M:%S"))
     store.set_metadata("last_build_type", "full")
     current_head = get_head_sha(repo_root)
     if current_head:
         store.set_metadata("last_built_head", current_head)
     store.commit()
+    phase_timings_ms["persist"] = round((time.perf_counter() - t0) * 1000.0, 3)
+    phase_timings_ms["total"] = round((time.perf_counter() - t_total_start) * 1000.0, 3)
 
     return {
         "files_parsed": len(files),
@@ -437,6 +475,7 @@ def full_build(repo_root: Path, store: GraphStore) -> dict:
         "co_changes": co_changes,
         "http_endpoints": http_endpoints,
         "errors": errors,
+        "phase_timings_ms": phase_timings_ms,
     }
 
 
