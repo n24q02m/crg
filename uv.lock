@@ -721,7 +721,7 @@ wheels = [
 
 [[package]]
 name = "fastretrieval"
-version = "1.19.0"
+version = "1.19.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "huggingface-hub" },
@@ -732,9 +732,9 @@ dependencies = [
     { name = "tokenizers" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/0e/42/ced9f506de3d229e78fa8e25ca3709021be32362238095c61ff6190864eb/fastretrieval-1.19.0.tar.gz", hash = "sha256:952aff028a92cbaeb59fccb92080c3784b17fa880f74567f0be2c896973a3850", size = 495878, upload-time = "2026-12-22T07:45:20.489Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/48/b1/0a8c91f0029889b422efd79d5afb9e468b30ed3be98d11644fdeef6336d9/fastretrieval-1.19.1.tar.gz", hash = "sha256:5812b59632bb52b48794f733c293c918a1403d3f1101e69339b7811b9dc5fb41", size = 496695, upload-time = "2026-12-27T06:45:41.453Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/55/a0/8a0c553233f3f426427367b2a23e9d411eeed6dcca48a5dd3c1a9f03f365/fastretrieval-1.19.0-py3-none-any.whl", hash = "sha256:85919d811aee259e0cf0fe4db09fb358eb91e5677b3a81c2d847612a245e4d66", size = 162132, upload-time = "2026-12-22T07:45:18.988Z" },
+    { url = "https://files.pythonhosted.org/packages/17/78/237724f5b20e4edded5005dca08c67aec65470f7ddde028fd503ef1e9749/fastretrieval-1.19.1-py3-none-any.whl", hash = "sha256:c8985357f46b870173b9e56b6b9fe89b7e94c204260a89d123d897e5e09e38d7", size = 162134, upload-time = "2026-12-27T06:45:39.998Z" },
 ]
 
 [[package]]
@@ -1190,7 +1190,7 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.20.1,<2" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "fastmcp", extras = ["tasks"], specifier = ">=4.2.10,<5" },
-    { name = "fastretrieval", specifier = ">=1.19.0,<2" },
+    { name = "fastretrieval", specifier = ">=1.19.1,<2" },
     { name = "httpx" },
     { name = "mcp", specifier = ">=2.4.0,<3" },
     { name = "n24q02m-hull", specifier = ">=0.16.0,<0.17" },
