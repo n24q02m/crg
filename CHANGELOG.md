@@ -2,6 +2,26 @@
 
 <!-- version list -->
 
+## v3.43.3-beta.1 (2027-01-01)
+
+### Bug Fixes
+
+- **deps**: Lock file maintenance ([#1400](https://github.com/n24q02m/crg/pull/1400),
+  [`23b31df`](https://github.com/n24q02m/crg/commit/23b31df1c767be73528ead3ced5c69aef86147d4))
+
+- **deps**: Lock file maintenance ([#1398](https://github.com/n24q02m/crg/pull/1398),
+  [`48820a1`](https://github.com/n24q02m/crg/commit/48820a161c98b6daf55687fb82bfecd5672faa72))
+
+- **deps**: Update mcp to >=2.4.1,<3 ([#1399](https://github.com/n24q02m/crg/pull/1399),
+  [`90af963`](https://github.com/n24q02m/crg/commit/90af9630b48d9ffef81c9d8f7cbbebf0eeb23793))
+
+- **deps**: Update minor dependencies ([#1397](https://github.com/n24q02m/crg/pull/1397),
+  [`665fe6a`](https://github.com/n24q02m/crg/commit/665fe6a8b7ba7d4aef3366fc915b9e28eeaf72f2))
+
+- **deps**: Update patch dependencies ([#1396](https://github.com/n24q02m/crg/pull/1396),
+  [`0874199`](https://github.com/n24q02m/crg/commit/08741999e69c4a980b026051a372b9a980bc9261))
+
+
 ## v3.43.2 (2026-12-29)
 
 
